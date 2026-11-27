@@ -55,7 +55,7 @@
     <button class="ghost" disabled={!r || app.running} onclick={() => app.keepAsReference()}>Als Vergleich merken</button>
   </div>
   {#if app.running}<div class="prog" role="progressbar" aria-label="Fortschritt" aria-valuenow={Math.round(app.progress * 100)}><div style:width={(app.progress * 100).toFixed(1) + '%'}></div></div>{/if}
-  <p class="note" role="status">{app.status}{#if app.dirtySim && !app.running} Der Raum wurde seitdem geändert; die Ansicht zeigt noch den alten Stand.{/if}</p>
+  <p class="note" role="status">{app.status}{#if app.dirtySim && !app.running}{" "}Der Raum wurde seitdem geändert; die Ansicht zeigt noch den alten Stand.{/if}</p>
   {#if app.ref}<p class="note">Vergleich: {app.ref.label}{app.refMatches() ? '' : ' (passt nicht zu dieser Rechnung: anderes Raster oder andere Schnittebenen)'}</p>{/if}
 </section>
 

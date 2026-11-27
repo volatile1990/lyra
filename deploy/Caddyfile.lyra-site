@@ -13,10 +13,9 @@ https://lyra.home.arpa {
     route {
         @lyraOutsideTrusted not remote_ip 192.168.1.0/24 192.168.9.0/24
         respond @lyraOutsideTrusted "Nur im Heimnetz oder über VPN erreichbar." 403
-        reverse_proxy http://lyra:8000
         header {
-            Strict-Transport-Security "max-age=31536000"
             Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         }
+        reverse_proxy http://lyra:8000
     }
 }
