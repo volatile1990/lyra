@@ -33,7 +33,7 @@ class AppState {
   ref = $state.raw<Reference | null>(null);
   dirtySim = $state(false);
   sel = $state<Selection>({ kind: 'probe', id: '' });
-  view = $state({ mode: 'level' as Mode, fk: 0, frac: 12, fa: 150, fb: 300, time: 0, play: false, impBand: false, disp: 1, thr: 0.5, showH: true, showX: false, showZ: false, showModel: true, ghost: false });
+  view = $state({ mode: 'level' as Mode, fk: 0, frac: 12, fa: 150, fb: 300, time: 0, play: false, impBand: false, disp: 1, thr: 0.5, showH: true, showX: false, showZ: false, showModel: true, ghost: false, cf0: 20, cf1: 20000 });
 
   private history: string[] = [];
   private future: string[] = [];

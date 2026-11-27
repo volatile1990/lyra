@@ -10,6 +10,16 @@
   let wrapW = $state(0);
   let measId = $state('auto');
 
+  // Anzeigebereich des Diagramms, 20 Hz bis 20 kHz, je Browser gemerkt
+  const FMIN = 20, FMAX = 20000;
+  try { const s = JSON.parse(localStorage.getItem('lyra.chartRange') || 'null'); if (s && s[0] >= FMIN && s[1] <= FMAX && s[1] > s[0]) { app.view.cf0 = s[0]; app.view.cf1 = s[1]; } } catch { /* ohne Speicher weiter */ }
+  function setRange(a: number, b: number) {
+    a = Math.max(FMIN, Math.min(FMAX / 1.5, Math.round(a))); b = Math.max(a * 1.5, Math.min(FMAX, Math.round(b)));
+    app.view.cf0 = a; app.view.cf1 = Math.round(b);
+    try { localStorage.setItem('lyra.chartRange', JSON.stringify([app.view.cf0, app.view.cf1])); } catch { /* egal */ }
+  }
+  const PRESETS: [number, number, string][] = [[20, 200, 'Bass'], [20, 500, 'Raum'], [100, 5000, 'Mitten'], [20, 20000, 'Alles']];
+
   const r = $derived(app.result);
   const listeners = $derived(app.project?.elements.filter((e) => e.kind === 'listener' && e.enabled) || []);
   const cell = $derived.by(() => {
@@ -50,11 +60,10 @@
       let sa = 0, sb = 0, n = 0; for (let k = 0; k < fr.length; k++) if (fr[k] >= 150 && fr[k] <= 450 && isFinite(mv[k])) { sa += cur[k]; sb += mv[k]; n++; }
       if (n) { for (let k = 0; k < fr.length; k++) mv[k] += (sa - sb) / n; s.push({ name: 'Messung ' + (m.date || ''), v: mv, color: gray, width: 1.5 }); }
     }
-    const subsOnly = (app.channels.find((c) => c.id === r.channel)?.count || 0) > 2;
-    return { fr, s, f0: subsOnly ? fr[0] : Math.max(40, fr[0]), f1: fr[fr.length - 1], dip: dipOf(cur, fr, v.fa, v.fb), xo: ext ? fMaxOf(r.dx) : 0 };
+    return { fr, s, f0: v.cf0, f1: Math.max(v.cf1, v.cf0 * 1.5), dataMax: fr[fr.length - 1], dip: dipOf(cur, fr, v.fa, v.fb), xo: ext ? fMaxOf(r.dx) : 0 };
   });
 
-  $effect(() => { void [data, hoverX, wrapW, app.view.fk, app.view.mode, canvas, open]; draw(); });
+  $effect(() => { void [data, hoverX, wrapW, app.view.fk, app.view.mode, app.view.cf0, app.view.cf1, canvas, open]; draw(); });
 
   function draw() {
     if (!canvas || !data || !open) return;
@@ -63,7 +72,8 @@
     const g = canvas.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     const cs = getComputedStyle(document.documentElement), ink = cs.getPropertyValue('--ink').trim(), muted = cs.getPropertyValue('--muted').trim(), rule = cs.getPropertyValue('--rule').trim(), panel = cs.getPropertyValue('--panel').trim();
     const { fr, s, f0, f1 } = data, v = app.view;
-    let mn = 1e9, mx = -1e9; s.forEach((x) => { for (let k = 0; k < fr.length; k++) if (fr[k] >= f0 && isFinite(x.v[k])) { mn = Math.min(mn, x.v[k]); mx = Math.max(mx, x.v[k]); } });
+    let mn = 1e9, mx = -1e9; s.forEach((x) => { for (let k = 0; k < fr.length; k++) if (fr[k] >= f0 && fr[k] <= f1 && isFinite(x.v[k])) { mn = Math.min(mn, x.v[k]); mx = Math.max(mx, x.v[k]); } });
+    if (mn > mx) { mn = -10; mx = 0; }
     const hi = Math.ceil((mx + 2) / 5) * 5, lo = Math.max(hi - 50, Math.floor((mn - 2) / 5) * 5);
     const L = 36, R = 10, T = 8, B = 22, pw = W - L - R, ph = H - T - B;
     const X = (f: number) => L + Math.log(f / f0) / Math.log(f1 / f0) * pw, Y = (y: number) => T + (hi - y) / (hi - lo) * ph;
@@ -73,17 +83,23 @@
     const step = hi - lo > 30 ? 10 : 5;
     for (let y = lo; y <= hi; y += step) { const yy = Math.round(Y(y)) + 0.5; g.beginPath(); g.moveTo(L, yy); g.lineTo(L + pw, yy); g.stroke(); g.fillText(String(y).replace('-', '−'), L - 5, yy); }
     g.textAlign = 'center'; g.textBaseline = 'top';
-    (f1 > 1000 ? [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000] : [20, 30, 40, 50, 60, 80, 100, 150, 200, 300, 400, 500]).forEach((f) => { if (f < f0 * 0.999 || f > f1 * 1.001) return; const x = Math.round(X(f)) + 0.5; g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.fillText(f >= 1000 ? f / 1000 + 'k' : String(f), x, T + ph + 5); });
-    if (data.xo) { g.fillStyle = rule; g.globalAlpha = 0.25; g.fillRect(X(0.8 * data.xo), T, X(data.xo) - X(0.8 * data.xo), ph); g.globalAlpha = 1; g.fillStyle = muted; }
+    // Achsenmarken mit Mindestabstand, damit sich die Beschriftungen nicht überlappen
+    let lastX = -1e9;
+    [20, 25, 30, 40, 50, 60, 70, 80, 100, 125, 150, 200, 250, 300, 400, 500, 600, 800, 1000, 1500, 2000, 3000, 4000, 5000, 7000, 10000, 15000, 20000].forEach((f) => {
+      if (f < f0 * 0.999 || f > f1 * 1.001) return; const x = Math.round(X(f)) + 0.5; if (x - lastX < (f >= 1000 ? 30 : 26) || x > L + pw - 24) return; lastX = x;
+      g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.fillText(f >= 1000 ? String(f / 1000).replace('.', ',') + 'k' : String(f), x, T + ph + 5); });
+    if (data.dataMax < f1 * 0.98) { g.fillStyle = rule; g.globalAlpha = 0.18; g.fillRect(X(Math.max(f0, data.dataMax)), T, L + pw - X(Math.max(f0, data.dataMax)), ph); g.globalAlpha = 1; g.fillStyle = muted; }
+    if (data.xo && data.xo > f0 && 0.8 * data.xo < f1) { g.fillStyle = rule; g.globalAlpha = 0.25; g.fillRect(X(0.8 * data.xo), T, X(data.xo) - X(0.8 * data.xo), ph); g.globalAlpha = 1; g.fillStyle = muted; }
     g.textAlign = 'left'; g.fillText('Hz', L + pw - 14, T + ph + 5);
-    if (v.mode !== 'dip' && v.mode !== 'ripple' && r) { const x = X(r.freqs[v.fk]); g.strokeStyle = ink; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.setLineDash([]); }
+    if (v.mode !== 'dip' && v.mode !== 'ripple' && r && r.freqs[v.fk] >= f0 && r.freqs[v.fk] <= f1) { const x = X(r.freqs[v.fk]); g.strokeStyle = ink; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.setLineDash([]); }
     [...s].reverse().forEach((x) => {
       g.strokeStyle = x.color; g.lineWidth = x.width; g.setLineDash(x.dash || []); g.beginPath(); let on = false;
-      for (let k = 0; k < fr.length; k++) { if (fr[k] < f0 || !isFinite(x.v[k])) { on = false; continue; } const px = X(fr[k]), py = Math.max(T, Math.min(T + ph, Y(x.v[k]))); if (on) g.lineTo(px, py); else g.moveTo(px, py); on = true; }
+      for (let k = 0; k < fr.length; k++) { if (fr[k] < f0 || fr[k] > f1 || !isFinite(x.v[k])) { on = false; continue; } const px = X(fr[k]), py = Math.max(T, Math.min(T + ph, Y(x.v[k]))); if (on) g.lineTo(px, py); else g.moveTo(px, py); on = true; }
       g.stroke(); g.setLineDash([]);
     });
-    if (hoverX != null && hoverX >= L && hoverX <= L + pw) {
-      const f = f0 * Math.pow(f1 / f0, (hoverX - L) / pw), k = kOf(fr, f), x = X(fr[k]);
+    const fh = hoverX != null ? f0 * Math.pow(f1 / f0, (hoverX - L) / pw) : 0;
+    if (hoverX != null && hoverX >= L && hoverX <= L + pw && fh >= fr[0] * 0.99 && fh <= data.dataMax * 1.01) {
+      const f = fh, k = kOf(fr, f), x = X(fr[k]);
       g.strokeStyle = muted; g.lineWidth = 1; g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke();
       s.forEach((q) => { if (!isFinite(q.v[k])) return; g.fillStyle = q.color; g.beginPath(); g.arc(x, Y(q.v[k]), 3.5, 0, 7); g.fill(); g.strokeStyle = panel; g.lineWidth = 2; g.stroke(); });
       tip = { x: Math.min(W - 160, x + 10), f: fr[k], rows: s.filter((q) => isFinite(q.v[k])).map((q) => ({ name: q.name, c: q.color, v: q.v[k] })) };
@@ -112,6 +128,13 @@
     <canvas bind:this={canvas} aria-label="Frequenzgang am gewählten Punkt. Klick wählt die Frequenz der Karte." onpointermove={(e) => { hoverX = e.clientX - canvas!.getBoundingClientRect().left; }} onpointerleave={() => (hoverX = null)} onclick={click}></canvas>
     {#if tip}<div class="tip" style:left={tip.x + 'px'}><b>{fmtHz(tip.f)}</b>{#each tip.rows as row (row.name)}<span style:--c={row.c}>{row.name}: {fmtDb(row.v)} dB</span>{/each}</div>{/if}
   </div>
+  <div class="range" role="group" aria-label="Frequenzbereich der Anzeige">
+    <span class="lbl">Bereich</span>
+    <label for="cf0">von</label><input id="cf0" type="number" min={FMIN} max={FMAX} step="1" value={app.view.cf0} onchange={(e) => setRange(Number((e.target as HTMLInputElement).value), app.view.cf1)} />
+    <label for="cf1">bis</label><input id="cf1" type="number" min={FMIN} max={FMAX} step="1" value={app.view.cf1} onchange={(e) => setRange(app.view.cf0, Number((e.target as HTMLInputElement).value))} />
+    <span class="unit">Hz</span>
+    <div class="seg">{#each PRESETS as [a, b, t] (t)}<button aria-pressed={app.view.cf0 === a && app.view.cf1 === b} onclick={() => setRange(a, b)} title={a + '–' + (b >= 1000 ? b / 1000 + ' k' : b) + 'Hz'}>{t}</button>{/each}</div>
+  </div>
   <div class="legend">
     {#each data.s as q (q.name)}<span class="lg" class:dash={!!q.dash} style:color={q.color}><em>{q.name}</em></span>{/each}
     {#if measList.length > 1}
@@ -129,6 +152,11 @@
   .plot canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
   .tip { position: absolute; top: 10px; pointer-events: none; background: var(--panel); border: 1px solid var(--rule); padding: 5px 8px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .tip span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-right: 6px; }
+  .range { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 6px 10px 0; font-size: 12.5px; }
+  .range input { width: 74px; padding: 3px 5px; font-size: 12.5px; }
+  .range .unit { color: var(--muted); margin-right: 4px; }
+  .range .seg { flex: 1 1 200px; }
+  .range .seg button { padding: 4px 2px; font-size: 12px; }
   .legend { display: flex; flex-wrap: wrap; gap: 3px 14px; font-size: 12px; padding: 4px 10px 0; align-items: center; }
   .legend select { width: auto; padding: 2px 4px; font-size: 12px; }
   .lg::before { content: ""; display: inline-block; width: 18px; border-top: 2px solid currentColor; vertical-align: middle; margin-right: 6px; }
