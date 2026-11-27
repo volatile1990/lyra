@@ -5,6 +5,8 @@
   import { makeLuts, type Luts } from '../lib/sim/analysis';
   import type { Vec3 } from '../lib/types';
   import Chart from './Chart.svelte';
+  import Echo from './Echo.svelte';
+  import { hf } from '../lib/hf/state.svelte';
 
   let host: HTMLDivElement;
   let vp: Viewport | null = $state.raw(null);
@@ -56,6 +58,7 @@
   });
   $effect(() => { vp?.setSelected([...app.selection]); });
   $effect(() => { vp?.setShowModel(app.view.showModel); });
+  $effect(() => { const p = hf.paths, d = dark; void d; vp?.setPaths(p); });
 
   function paint() {
     if (!vp) return;
@@ -102,7 +105,12 @@
 
 {#if app.result}
   <div class="chartbox" class:min={!chartOpen}>
-    <Chart bind:open={chartOpen} />
+    {#if chartOpen && (hf.result || hf.running)}
+      <div class="rtabs" role="tablist" aria-label="Auswertung am Hörplatz">
+        {#each [['fr', 'Frequenzgang'], ['etc', 'Reflexionen'], ['rt', 'Nachhall']] as [k, t] (k)}<button role="tab" aria-selected={hf.tab === k} onclick={() => (hf.tab = k as typeof hf.tab)}>{t}</button>{/each}
+      </div>
+    {/if}
+    {#if hf.tab === 'fr' || !chartOpen}<Chart bind:open={chartOpen} />{:else}<Echo bind:open={chartOpen} kind={hf.tab} />{/if}
   </div>
 {/if}
 
@@ -118,6 +126,9 @@
   .views button { border-color: var(--rule); }
   .lab { display: flex; gap: 6px; align-items: center; font-size: 12.5px; padding: 0 4px; }
   .chartbox { position: absolute; right: 12px; bottom: 12px; width: min(520px, calc(100% - 24px)); background: var(--panel); border: 1px solid var(--rule); }
+  .rtabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--rule); }
+  .rtabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 8px 4px 6px; font-size: 13px; color: var(--muted); }
+  .rtabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
   @media (max-width: 1300px) { .chartbox { bottom: 58px; } }
   @media (max-width: 760px) { .chartbox { left: 8px; right: 8px; width: auto; bottom: 52px; } .bar { left: 8px; top: 8px; width: calc(100% - 16px); } }
 </style>

@@ -2,6 +2,8 @@
   import { app, type Mode } from '../lib/app.svelte';
   import { curveOf, dipOf, fmtDb, fmtHz, fmtM } from '../lib/sim/analysis';
   import { fMaxOf } from '../lib/sim/geometry';
+  import { hf } from '../lib/hf/state.svelte';
+  import { midValue } from '../lib/hf/report';
 
   const p = $derived(app.project!);
   const r = $derived(app.result);
@@ -15,8 +17,9 @@
     return listeners.map((l) => {
       const pr = r.probes.find((x) => x.id === l.id); if (!pr) return null;
       const d = dipOf(curveOf(r, pr.off, v.frac), r.freqs, v.fa, v.fb);
-      return { id: l.id, name: l.name, depth: d.depth, f: d.f };
-    }).filter(Boolean) as { id: string; name: string; depth: number; f: number }[];
+      const h = hf.listener(r.channel, l.id);
+      return { id: l.id, name: l.name, depth: d.depth, f: d.f, t30: h ? midValue(h.t30) : NaN };
+    }).filter(Boolean) as { id: string; name: string; depth: number; f: number; t30: number }[];
   });
   const fNow = $derived(r ? r.freqs[v.fk] : 0);
   const tNow = $derived(r ? Math.max(0, (v.time * r.frameDt - r.t0) * 1000) : 0);
@@ -32,7 +35,7 @@
   </select>
   <div class="row"><span class="lbl">Raster</span>
     <div class="seg">{#each [[0.1, '10 cm'], [0.075, '7,5 cm'], [0.05, '5 cm']] as [d, t] (d)}<button aria-pressed={p.sim.dx === d} onclick={() => setSim(() => (p.sim.dx = d as number))}>{t}</button>{/each}</div>
-    <span class="note">Gültig bis {fMaxOf(p.sim.dx)} Hz. 10 cm rechnet in wenigen Sekunden, 5 cm in rund 20 Sekunden.</span>
+    <span class="note">Wellensimulation gültig bis {fMaxOf(p.sim.dx)} Hz, darüber bis 20 kHz Spiegelquellen und Strahlen. 10 cm rechnet in wenigen Sekunden, 5 cm in rund 20 Sekunden.</span>
     {#if p.sim.dx > 0.05 && p.measurements.length}<span class="note warn">Für den Vergleich mit Messungen 5 cm wählen: Im groben Raster werden dünne Teile aufgedickt und Positionen gerundet.</span>{/if}
   </div>
   <div class="row"><span class="lbl">Schalldauer</span>
@@ -57,6 +60,7 @@
   </div>
   {#if app.running}<div class="prog" role="progressbar" aria-label="Fortschritt" aria-valuenow={Math.round(app.progress * 100)}><div style:width={(app.progress * 100).toFixed(1) + '%'}></div></div>{/if}
   <p class="note" role="status">{app.status}{#if app.dirtySim && !app.running}{" "}Der Raum wurde seitdem geändert; die Ansicht zeigt noch den alten Stand.{/if}</p>
+  {#if hf.status}<p class="note" role="status">{hf.status}</p>{/if}
   {#if app.ref}<p class="note">Vergleich: {app.ref.label}{app.refMatches() ? '' : ' (passt nicht zu dieser Rechnung: anderes Raster oder andere Schnittebenen)'}</p>{/if}
 </section>
 
@@ -95,9 +99,9 @@
     <label><input type="checkbox" bind:checked={v.ghost} /> Elemente durchsichtig</label>
   </div>
   {#if table.length}
-    <p class="sub">Einbruch {v.fa}–{v.fb} Hz, Glättung 1/{v.frac}</p>
+    <p class="sub">Einbruch {v.fa}–{v.fb} Hz, Glättung 1/{v.frac}{table.some((t) => isFinite(t.t30)) ? ' · T30 500 Hz–1 kHz' : ''}</p>
     <table class="tbl">
-      <tbody>{#each table as t (t.id)}<tr class:cur={app.sel.kind === 'probe' && app.sel.id === t.id}><td><button class="lnk" onclick={() => (app.sel = { kind: 'probe', id: t.id })}>{t.name}</button></td><td class="v">{fmtDb(t.depth)} dB</td><td class="v">{fmtHz(t.f)}</td></tr>{/each}</tbody>
+      <tbody>{#each table as t (t.id)}<tr class:cur={app.sel.kind === 'probe' && app.sel.id === t.id}><td><button class="lnk" onclick={() => (app.sel = { kind: 'probe', id: t.id })}>{t.name}</button></td><td class="v">{fmtDb(t.depth)} dB</td><td class="v">{fmtHz(t.f)}</td>{#if isFinite(t.t30)}<td class="v" title="Nachhallzeit T30, Mittel 500 Hz–1 kHz">{t.t30.toFixed(2).replace('.', ',')} s</td>{/if}</tr>{/each}</tbody>
     </table>
   {/if}
 </section>

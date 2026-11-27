@@ -4,6 +4,7 @@ import { buildSimInput, channelsOf, fMaxOf } from './sim/geometry';
 import { prepare, type Reference, type Result } from './sim/analysis';
 import type { SimResult } from './sim/core';
 import SimWorker from './sim/worker?worker';
+import { hf } from './hf/state.svelte';
 
 export type Selection = { kind: 'probe'; id: string } | { kind: 'plane'; plane: 'h' | 'x' | 'z'; c: number; world: Vec3 };
 export type Mode = 'level' | 'dip' | 'ripple' | 'wave' | 'impulse' | 'diff';
@@ -65,7 +66,7 @@ class AppState {
       p.measurements ||= [];
       if (!this.projects.some((x) => x.id === id)) this.projects = await api.projects();
       this.project = p; this.selection = []; this.history = []; this.future = []; this.syncUndo();
-      this.result = null; this.ref = null; this.lastSimKey = '';
+      this.result = null; this.ref = null; this.lastSimKey = ''; hf.reset();
       const firstListener = p.elements.find((e) => e.kind === 'listener');
       this.sel = { kind: 'probe', id: firstListener?.id || '' };
       if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
@@ -219,7 +220,7 @@ class AppState {
   }
   run() {
     if (!this.project) return;
-    if (this.running) { this.worker?.terminate(); this.worker = null; this.running = false; this.status = 'Abgebrochen.'; return; }
+    if (this.running) { this.worker?.terminate(); this.worker = null; this.running = false; this.status = 'Abgebrochen.'; hf.cancel(); return; }
     const p = $state.snapshot(this.project) as Project, s = p.sim;
     if (!this.channels.find((c) => c.id === s.channel)) { this.status = 'Für den Kanal ' + s.channel + ' ist kein aktiver Lautsprecher vorhanden.'; return; }
     const input = buildSimInput(p, $state.snapshot(this.materials) as Material[], { channel: s.channel, dx: s.dx, duration: s.duration });
@@ -245,6 +246,7 @@ class AppState {
     };
     w.onerror = (e) => { e.preventDefault(); w.terminate(); this.worker = null; this.running = false; this.status = 'Der Rechenkern konnte nicht starten: ' + e.message; };
     w.postMessage(input);
+    hf.run(p, $state.snapshot(this.materials) as Material[], s.channel);   // Hochton (geometrische Akustik) parallel
   }
   scenarioLabel() {
     const p = this.project!; const off = p.elements.filter((e) => e.group === 'Varianten' && e.enabled).map((e) => e.name.replace(/^Variante:\s*/, ''));

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
   import { curveOf, dipOf, fmtDb, fmtHz, kOf } from '../lib/sim/analysis';
+  import { fMaxOf } from '../lib/sim/geometry';
+  import { hf } from '../lib/hf/state.svelte';
 
   let { open = $bindable(true) }: { open?: boolean } = $props();
   let canvas: HTMLCanvasElement | undefined = $state();
@@ -25,7 +27,9 @@
   type Series = { name: string; v: Float32Array; color: string; dash?: number[]; width: number };
   const data = $derived.by(() => {
     if (!r || cell == null) return null;
-    const fr = r.freqs, v = app.view, cur = curveOf(r, cell, v.frac);
+    // Am Hörplatz: oberhalb der Rastergrenze mit der geometrischen Akustik bis 20 kHz verlängert
+    const ext = app.sel.kind === 'probe' ? hf.blended(r, app.sel.id, cell) : null;
+    const fr = ext ? ext.freqs : r.freqs, v = app.view, cur = ext ? curveOf(ext, 0, v.frac) : curveOf(r, cell, v.frac);
     const dark = getComputedStyle(document.documentElement).getPropertyValue('color-scheme').trim() === 'dark';
     const blue = dark ? '#3987e5' : '#2a78d6', gray = dark ? '#c3c2b7' : '#52514e';
     const s: Series[] = [{ name: 'Simulation', v: cur, color: blue, width: 2 }];
@@ -47,7 +51,7 @@
       if (n) { for (let k = 0; k < fr.length; k++) mv[k] += (sa - sb) / n; s.push({ name: 'Messung ' + (m.date || ''), v: mv, color: gray, width: 1.5 }); }
     }
     const subsOnly = (app.channels.find((c) => c.id === r.channel)?.count || 0) > 2;
-    return { fr, s, f0: subsOnly ? fr[0] : Math.max(40, fr[0]), f1: fr[fr.length - 1], dip: dipOf(cur, fr, v.fa, v.fb) };
+    return { fr, s, f0: subsOnly ? fr[0] : Math.max(40, fr[0]), f1: fr[fr.length - 1], dip: dipOf(cur, fr, v.fa, v.fb), xo: ext ? fMaxOf(r.dx) : 0 };
   });
 
   $effect(() => { void [data, hoverX, wrapW, app.view.fk, app.view.mode, canvas, open]; draw(); });
@@ -69,7 +73,8 @@
     const step = hi - lo > 30 ? 10 : 5;
     for (let y = lo; y <= hi; y += step) { const yy = Math.round(Y(y)) + 0.5; g.beginPath(); g.moveTo(L, yy); g.lineTo(L + pw, yy); g.stroke(); g.fillText(String(y).replace('-', '−'), L - 5, yy); }
     g.textAlign = 'center'; g.textBaseline = 'top';
-    [20, 30, 40, 50, 60, 80, 100, 150, 200, 300, 400, 500].forEach((f) => { if (f < f0 * 0.999 || f > f1 * 1.001) return; const x = Math.round(X(f)) + 0.5; g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.fillText(String(f), x, T + ph + 5); });
+    (f1 > 1000 ? [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000] : [20, 30, 40, 50, 60, 80, 100, 150, 200, 300, 400, 500]).forEach((f) => { if (f < f0 * 0.999 || f > f1 * 1.001) return; const x = Math.round(X(f)) + 0.5; g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.fillText(f >= 1000 ? f / 1000 + 'k' : String(f), x, T + ph + 5); });
+    if (data.xo) { g.fillStyle = rule; g.globalAlpha = 0.25; g.fillRect(X(0.8 * data.xo), T, X(data.xo) - X(0.8 * data.xo), ph); g.globalAlpha = 1; g.fillStyle = muted; }
     g.textAlign = 'left'; g.fillText('Hz', L + pw - 14, T + ph + 5);
     if (v.mode !== 'dip' && v.mode !== 'ripple' && r) { const x = X(r.freqs[v.fk]); g.strokeStyle = ink; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.setLineDash([]); }
     [...s].reverse().forEach((x) => {
@@ -113,7 +118,7 @@
       <select aria-label="Messung wählen" bind:value={measId}><option value="auto">erste Messung</option>{#each measList as m (m.id)}<option value={m.id}>{m.name}</option>{/each}</select>
     {/if}
   </div>
-  <p class="foot">Tiefster Einbruch {app.view.fa}–{app.view.fb} Hz: {fmtDb(data.dip.depth)} dB bei {fmtHz(data.dip.f)} · Glättung 1/{app.view.frac} Oktave · dB bezogen auf dieselbe Quelle im Freifeld in 1 m{measList.length ? ' · Messung gleich geglättet und auf 150–450 Hz angelegt' : ''}</p>
+  <p class="foot">Tiefster Einbruch {app.view.fa}–{app.view.fb} Hz: {fmtDb(data.dip.depth)} dB bei {fmtHz(data.dip.f)} · Glättung 1/{app.view.frac} Oktave · dB bezogen auf dieselbe Quelle im Freifeld in 1 m{data.xo ? ' · ab ' + Math.round(0.8 * data.xo) + '–' + data.xo + ' Hz Strahlenmodell (Spiegelquellen und Strahlen)' : ''}{measList.length ? ' · Messung gleich geglättet und auf 150–450 Hz angelegt' : ''}</p>
 {/if}
 
 <style>
