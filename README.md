@@ -21,6 +21,13 @@ zeigt danach, wie sich der Schall eines Lautsprechers im ganzen Raum verteilt.
   330 bzw. 500 Hz). Ergebnisse als 3D-Feld, als Schnittebenen und als Frequenzgang an
   jedem Punkt: Pegel, tiefster Einbruch und Welligkeit im Band, stehende Welle,
   Impuls mit Reflexionen. Eine Rechnung lässt sich als Vergleich merken.
+- **Hochton bis 20 kHz** (geometrische Akustik, rechnet bei „Berechnen“ parallel mit):
+  Spiegelquellen bis zur 4. Ordnung und Strahlverfolgung mit Streuung auf denselben
+  Quadern. Je Hörplatz ein Frequenzgang, der oberhalb von 80 % der Rastergrenze
+  (400–500 Hz bei 5 cm) in die Wellensimulation übergeblendet wird, die
+  Energie-Zeit-Kurve der ersten 80 ms mit den stärksten Reflexionen und ihren Flächen
+  (auch als Pfade im Raum) sowie EDT, T20 und T30 je Oktave 125 Hz–16 kHz. Der
+  Materialreiter zeigt den daraus abgeleiteten Absorptions- bzw. Durchlassgrad je Oktave.
 - **REW-Messungen** (Textexport) je Kanal und Hörplatz importieren und über die
   Simulation legen.
 - **Projekte** mit Vorlagen (leerer Raum, Eclipse Heimkino), automatischem Speichern,
@@ -35,6 +42,19 @@ Porosität und Tortuosität, Membran- und Plattenschwinger, Stoffbespannungen,
 Luftdämpfung, nachgiebige Wände, Eigenfrequenzgang und Richtwirkung der
 Lautsprecher (Punktquellen vor den Tieftönern). Pegel sind auf dieselbe Quelle im
 Freifeld in 1 m bezogen.
+
+Hochton (geometrische Akustik): Die Quader werden in ein Raster aus ihren Kanten
+zerlegt; Flächen zwischen Luft und Element reflektieren. Poröse Stoffe nach Miki aus
+dem Strömungswiderstand, mit der tatsächlichen Schichtfolge hinter der getroffenen
+Fläche (Dämmung, Luftspalt) vor schallhartem Grund, umgerechnet auf statistischen
+Schalleinfall (lokal reagierend). Schallharte Flächen α 0,02–0,05, Luft durchlässig,
+Lochplatten als Masse (durchlässig bis zur Eckfrequenz ρc/(πM), darüber Massegesetz).
+Luftdämpfung nach ISO 9613-1 (20 °C, 50 %). Streugrad 0,15 für alle Flächen. Frühe
+Reflexionen werden kohärent addiert (Kammfilter im 1/48-Oktav-Mittel), der späte
+Anteil energetisch. Nicht enthalten: Beugung an Kanten, Richtwirkung der
+Lautsprecher (Halbraum vor der Schallwand), Schall durch Dämmung hindurch
+(Quellen in Dämmung werden wie in der Wellensimulation in den Raum versetzt).
+Unter rund 250 Hz gilt nur die Wellensimulation.
 
 ## Betrieb
 
@@ -67,5 +87,6 @@ cd frontend && npm test && npm run check && npm run build
 
 - `server/` – HTTP-Server, Dateispeicher, Standardmaterialien und Vorlagen (`seed/`)
 - `frontend/src/lib/sim/` – Rechenkern (`core.ts`, läuft im Web Worker), Geometrie, Auswertung
+- `frontend/src/lib/hf/` – Hochton: Absorption je Oktave, Spiegelquellen und Strahlen (`trace.ts`, eigener Worker), Überblendung
 - `frontend/src/lib/view/` – 3D-Ansicht mit three.js
 - `frontend/src/components/` – Oberfläche (Svelte 5)

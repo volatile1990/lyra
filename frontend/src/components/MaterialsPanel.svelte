@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
   import type { MaterialKind } from '../lib/types';
+  import AlphaTable from './AlphaTable.svelte';
 
   let confirmReset = $state(false);
   const stateText = $derived({ saved: 'Bibliothek gespeichert', saving: 'Speichert …', dirty: 'Ungespeichert', error: 'Nicht gespeichert' }[app.matState]);
@@ -15,6 +16,7 @@
 
 <section class="intro">
   <p class="note">Die Bibliothek gilt für alle Projekte. Poröse Stoffe rechnet Lyra mit dem längenbezogenen Strömungswiderstand; die Dicke ergibt sich aus der Abmessung des Elements. Richtwerte: lockere Glaswolle 3–5, Absorberplatten 5–10, dichte Steinwolle 15–30, Polster 10–20 kPa·s/m². Lochplatten wirken über Lochanteil, Lochdurchmesser und Plattenstärke als Masse vor dem Hohlraum.</p>
+  <p class="note">Oberhalb der Rastergrenze rechnet Lyra mit Spiegelquellen und Strahlen. Dafür zeigt jedes Material den Absorptionsgrad α je Oktave bei statistischem Schalleinfall (poröse Stoffe nach Miki, Dicke der Elemente dieses Projekts, auf schallhartem Grund), Lochplatten den Durchlassgrad. Im Raum zählt die tatsächliche Schichtfolge hinter der getroffenen Fläche, also auch Luftspalte.</p>
   <div class="btns">
     <button class="small primary" onclick={add}>Material hinzufügen</button>
     {#if confirmReset}
@@ -49,6 +51,7 @@
           onchange={(e) => { const v = Number((e.target as HTMLInputElement).value); if (v > 0) set(i, { hole: v / 1000 }); }} /> mm</label>
       {/if}
     </div>
+    <AlphaTable {m} />
     <input type="text" class="nt" value={m.note || ''} placeholder="Notiz" aria-label="Notiz" onchange={(e) => set(i, { note: (e.target as HTMLInputElement).value })} />
     <div class="foot">
       <span class="note">ID {m.id} · {used ? 'in ' + used + ' Elementen dieses Projekts' : 'in diesem Projekt nicht verwendet'}</span>

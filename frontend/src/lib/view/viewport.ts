@@ -274,6 +274,30 @@ export class Viewport {
     this.dirty = true;
   }
 
+  // ---------- Reflexionspfade (geometrische Akustik) ----------
+  private pathG = new THREE.Group();
+  /** Stärkste Reflexionen als Linien von der Quelle über die Flächen zum Hörplatz, nummeriert wie im Diagramm */
+  setPaths(paths: { pts: number[]; order: number; n: number }[]) {
+    if (!this.pathG.parent) { this.pathG.layers.set(LAYER); this.scene.add(this.pathG); }
+    while (this.pathG.children.length) { const c = this.pathG.children.pop()!; disposeTree(c); }
+    const cols = this.dark ? [0xff9a6b, 0x7fb6ff, 0xc3c2b7, 0x98a3a1] : [0xc4521f, 0x0b5cc4, 0x52514e, 0x7a8288];
+    for (const p of paths) {
+      const col = cols[Math.min(cols.length - 1, p.order - 1)];
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.pts, 3));
+      const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: 0.9 }));
+      line.renderOrder = 28; line.layers.set(LAYER); this.pathG.add(line);
+      for (let i = 3; i < p.pts.length - 3; i += 3) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), new THREE.MeshBasicMaterial({ color: col, depthTest: false, transparent: true }));
+        m.position.set(p.pts[i], p.pts[i + 1], p.pts[i + 2]); m.renderOrder = 29; m.layers.set(LAYER); this.pathG.add(m);
+      }
+      if (p.pts.length > 6) {
+        const s = textSprite(String(p.n), p.pts[3], p.pts[4] + 0.1, p.pts[5], '#' + col.toString(16).padStart(6, '0'), 0.22);
+        s.layers.set(LAYER); this.pathG.add(s);
+      }
+    }
+    this.dirty = true;
+  }
+
   // ---------- Ergebnisse ----------
   clearResult() {
     for (const p of this.planeObjs.values()) { this.overlay.remove(p.mesh); p.mesh.geometry.dispose(); p.tex.dispose(); (p.mesh.material as THREE.Material).dispose(); }
