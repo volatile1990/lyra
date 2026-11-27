@@ -41,3 +41,13 @@ test('REW-Textexport wird auf 1/48 Oktave gelesen', () => {
   assert.match(note, /REW/);
   assert.throws(() => parseRewText('kein Inhalt'), /REW-Textexport/);
 });
+
+test('Lochplatte als Masse dämpft vor allem hohe Frequenzen', () => {
+  const wall = (m) => [{ b: [0, 3, 0, 2.5, 2.0, 2.1], s: 0, m }];
+  const offen = run(DAMP, [{ id: 'p', x: 1.5, y: 1.0, z: 3.2 }]);
+  const platte = run([...DAMP, ...wall(25)], [{ id: 'p', x: 1.5, y: 1.0, z: 3.2 }]);
+  const o = offen.probes[0].off, q = platte.probes[0].off;
+  const tiefO = bandLevel(offen, o, 40, 80), tiefP = bandLevel(platte, q, 40, 80), hochO = bandLevel(offen, o, 180, 250), hochP = bandLevel(platte, q, 180, 250);
+  assert.ok(hochO - hochP > 3, 'oben gedämpft: ' + (hochO - hochP).toFixed(1) + ' dB');
+  assert.ok(hochO - hochP > tiefO - tiefP + 2, 'oben stärker als unten');
+});

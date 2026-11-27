@@ -221,7 +221,7 @@
    "id": "e10",
    "kind": "source",
    "name": "Subwoofer vorn 1",
-   "group": "Subwoofer",
+   "group": "Subwoofer / vorn",
    "material": "gehaeuse",
    "at": [
     0.34,
@@ -250,7 +250,7 @@
    "id": "e11",
    "kind": "source",
    "name": "Subwoofer vorn 2",
-   "group": "Subwoofer",
+   "group": "Subwoofer / vorn",
    "material": "gehaeuse",
    "at": [
     0.34,
@@ -279,7 +279,7 @@
    "id": "e12",
    "kind": "source",
    "name": "Subwoofer vorn 3",
-   "group": "Subwoofer",
+   "group": "Subwoofer / vorn",
    "material": "gehaeuse",
    "at": [
     1.52,
@@ -308,7 +308,7 @@
    "id": "e13",
    "kind": "source",
    "name": "Subwoofer vorn 4",
-   "group": "Subwoofer",
+   "group": "Subwoofer / vorn",
    "material": "gehaeuse",
    "at": [
     1.52,
@@ -337,7 +337,7 @@
    "id": "e14",
    "kind": "source",
    "name": "Subwoofer vorn 5",
-   "group": "Subwoofer",
+   "group": "Subwoofer / vorn",
    "material": "gehaeuse",
    "at": [
     2.7,
@@ -366,7 +366,7 @@
    "id": "e15",
    "kind": "source",
    "name": "Subwoofer vorn 6",
-   "group": "Subwoofer",
+   "group": "Subwoofer / vorn",
    "material": "gehaeuse",
    "at": [
     2.7,
@@ -395,7 +395,7 @@
    "id": "e16",
    "kind": "source",
    "name": "Subwoofer vorn 7",
-   "group": "Subwoofer",
+   "group": "Subwoofer / vorn",
    "material": "gehaeuse",
    "at": [
     3.88,
@@ -424,7 +424,7 @@
    "id": "e17",
    "kind": "source",
    "name": "Subwoofer vorn 8",
-   "group": "Subwoofer",
+   "group": "Subwoofer / vorn",
    "material": "gehaeuse",
    "at": [
     3.88,
@@ -489,7 +489,7 @@
    "id": "e20",
    "kind": "source",
    "name": "Subwoofer hinten 1",
-   "group": "Subwoofer",
+   "group": "Subwoofer / hinten",
    "material": "gehaeuse",
    "at": [
     0.24,
@@ -517,7 +517,7 @@
    "id": "e21",
    "kind": "source",
    "name": "Subwoofer hinten 2",
-   "group": "Subwoofer",
+   "group": "Subwoofer / hinten",
    "material": "gehaeuse",
    "at": [
     0.24,
@@ -545,7 +545,7 @@
    "id": "e22",
    "kind": "source",
    "name": "Subwoofer hinten 3",
-   "group": "Subwoofer",
+   "group": "Subwoofer / hinten",
    "material": "gehaeuse",
    "at": [
     1.42,
@@ -573,7 +573,7 @@
    "id": "e23",
    "kind": "source",
    "name": "Subwoofer hinten 4",
-   "group": "Subwoofer",
+   "group": "Subwoofer / hinten",
    "material": "gehaeuse",
    "at": [
     1.42,
@@ -601,7 +601,7 @@
    "id": "e24",
    "kind": "source",
    "name": "Subwoofer hinten 5",
-   "group": "Subwoofer",
+   "group": "Subwoofer / hinten",
    "material": "gehaeuse",
    "at": [
     2.6,
@@ -629,7 +629,7 @@
    "id": "e25",
    "kind": "source",
    "name": "Subwoofer hinten 6",
-   "group": "Subwoofer",
+   "group": "Subwoofer / hinten",
    "material": "gehaeuse",
    "at": [
     2.6,
@@ -657,7 +657,7 @@
    "id": "e26",
    "kind": "source",
    "name": "Subwoofer hinten 7",
-   "group": "Subwoofer",
+   "group": "Subwoofer / hinten",
    "material": "gehaeuse",
    "at": [
     3.78,
@@ -685,7 +685,7 @@
    "id": "e27",
    "kind": "source",
    "name": "Subwoofer hinten 8",
-   "group": "Subwoofer",
+   "group": "Subwoofer / hinten",
    "material": "gehaeuse",
    "at": [
     3.78,
@@ -1210,8 +1210,8 @@
   {
    "id": "e51",
    "kind": "block",
-   "name": "Sockelverkleidung, 10 cm Absorber",
-   "group": "Seitenwand links",
+   "name": "Sockelverkleidung: Absorber 10 cm",
+   "group": "Seitenwand links / Sockelverkleidung",
    "material": "gw5",
    "at": [
     0.26,
@@ -1227,6 +1227,24 @@
   },
   {
    "id": "e52",
+   "kind": "block",
+   "name": "Sockelverkleidung: Binary-Diffusorplatte",
+   "group": "Seitenwand links / Sockelverkleidung",
+   "material": "binary",
+   "at": [
+    0.378,
+    0.06,
+    1.6
+   ],
+   "size": [
+    0.02,
+    0.45,
+    2
+   ],
+   "enabled": true
+  },
+  {
+   "id": "e53",
    "kind": "block",
    "name": "Manhattan-2D-Diffusoren",
    "group": "Seitenwand links",
@@ -1244,7 +1262,7 @@
    "enabled": true
   },
   {
-   "id": "e53",
+   "id": "e54",
    "kind": "block",
    "name": "HOFA 2D-QRD",
    "group": "Seitenwand links",
@@ -1262,7 +1280,7 @@
    "enabled": true
   },
   {
-   "id": "e54",
+   "id": "e55",
    "kind": "block",
    "name": "Slat-Element",
    "group": "Seitenwand links",
@@ -1280,7 +1298,7 @@
    "enabled": true
   },
   {
-   "id": "e55",
+   "id": "e56",
    "kind": "block",
    "name": "Variante: Seitenwand hinter dem Stoff voll gedämmt",
    "group": "Varianten",
@@ -1298,7 +1316,7 @@
    "enabled": false
   },
   {
-   "id": "e56",
+   "id": "e57",
    "kind": "source",
    "name": "Front Wide links (nuVero 50)",
    "group": "Surround",
@@ -1326,7 +1344,7 @@
    "enabled": true
   },
   {
-   "id": "e57",
+   "id": "e58",
    "kind": "source",
    "name": "Surround links (nuVero 70)",
    "group": "Surround",
@@ -1354,7 +1372,7 @@
    "enabled": true
   },
   {
-   "id": "e58",
+   "id": "e59",
    "kind": "block",
    "name": "Absorber 120 × 120 an der Betonwand",
    "group": "Seitenwand rechts",
@@ -1372,7 +1390,7 @@
    "enabled": true
   },
   {
-   "id": "e59",
+   "id": "e60",
    "kind": "block",
    "name": "Absorber über dem Front Wide",
    "group": "Seitenwand rechts",
@@ -1390,7 +1408,7 @@
    "enabled": true
   },
   {
-   "id": "e60",
+   "id": "e61",
    "kind": "block",
    "name": "Absorber 100 × 100",
    "group": "Seitenwand rechts",
@@ -1408,10 +1426,10 @@
    "enabled": true
   },
   {
-   "id": "e61",
+   "id": "e62",
    "kind": "block",
-   "name": "Sockelverkleidung, 10 cm Absorber",
-   "group": "Seitenwand rechts",
+   "name": "Sockelverkleidung: Absorber 10 cm",
+   "group": "Seitenwand rechts / Sockelverkleidung",
    "material": "gw5",
    "at": [
     4.36,
@@ -1426,7 +1444,25 @@
    "enabled": true
   },
   {
-   "id": "e62",
+   "id": "e63",
+   "kind": "block",
+   "name": "Sockelverkleidung: Binary-Diffusorplatte",
+   "group": "Seitenwand rechts / Sockelverkleidung",
+   "material": "binary",
+   "at": [
+    4.322,
+    0.06,
+    1.6
+   ],
+   "size": [
+    0.02,
+    0.45,
+    2
+   ],
+   "enabled": true
+  },
+  {
+   "id": "e64",
    "kind": "block",
    "name": "Manhattan-2D-Diffusoren",
    "group": "Seitenwand rechts",
@@ -1444,7 +1480,7 @@
    "enabled": true
   },
   {
-   "id": "e63",
+   "id": "e65",
    "kind": "block",
    "name": "HOFA 2D-QRD",
    "group": "Seitenwand rechts",
@@ -1462,7 +1498,7 @@
    "enabled": true
   },
   {
-   "id": "e64",
+   "id": "e66",
    "kind": "block",
    "name": "Slat-Element",
    "group": "Seitenwand rechts",
@@ -1480,7 +1516,7 @@
    "enabled": true
   },
   {
-   "id": "e65",
+   "id": "e67",
    "kind": "block",
    "name": "Lüftungskasten",
    "group": "Seitenwand rechts",
@@ -1498,7 +1534,7 @@
    "enabled": true
   },
   {
-   "id": "e66",
+   "id": "e68",
    "kind": "block",
    "name": "Variante: Seitenwand hinter dem Stoff voll gedämmt",
    "group": "Varianten",
@@ -1516,7 +1552,7 @@
    "enabled": false
   },
   {
-   "id": "e67",
+   "id": "e69",
    "kind": "source",
    "name": "Front Wide rechts (nuVero 50)",
    "group": "Surround",
@@ -1544,7 +1580,7 @@
    "enabled": true
   },
   {
-   "id": "e68",
+   "id": "e70",
    "kind": "source",
    "name": "Surround rechts (nuVero 70)",
    "group": "Surround",
@@ -1572,7 +1608,7 @@
    "enabled": true
   },
   {
-   "id": "e69",
+   "id": "e71",
    "kind": "block",
    "name": "Podest Glaswolle",
    "group": "Podest",
@@ -1590,7 +1626,7 @@
    "enabled": true
   },
   {
-   "id": "e70",
+   "id": "e72",
    "kind": "block",
    "name": "Podestdeckel (OSB, Laminat)",
    "group": "Podest",
@@ -1608,7 +1644,7 @@
    "enabled": true
   },
   {
-   "id": "e71",
+   "id": "e73",
    "kind": "block",
    "name": "Podestseite links",
    "group": "Podest",
@@ -1626,7 +1662,7 @@
    "enabled": true
   },
   {
-   "id": "e72",
+   "id": "e74",
    "kind": "block",
    "name": "Podestseite rechts",
    "group": "Podest",
@@ -1644,7 +1680,7 @@
    "enabled": true
   },
   {
-   "id": "e73",
+   "id": "e75",
    "kind": "block",
    "name": "Trittstufe links",
    "group": "Podest",
@@ -1662,7 +1698,7 @@
    "enabled": true
   },
   {
-   "id": "e74",
+   "id": "e76",
    "kind": "block",
    "name": "Trittstufe rechts",
    "group": "Podest",
@@ -1680,10 +1716,10 @@
    "enabled": true
   },
   {
-   "id": "e75",
+   "id": "e77",
    "kind": "block",
    "name": "Schräger Absorber, Stufe 1",
-   "group": "Podest",
+   "group": "Podest / Schräger Absorber",
    "material": "mw6",
    "at": [
     1.375,
@@ -1698,10 +1734,10 @@
    "enabled": true
   },
   {
-   "id": "e76",
+   "id": "e78",
    "kind": "block",
    "name": "Schräger Absorber, Stufe 2",
-   "group": "Podest",
+   "group": "Podest / Schräger Absorber",
    "material": "mw6",
    "at": [
     1.375,
@@ -1716,10 +1752,10 @@
    "enabled": true
   },
   {
-   "id": "e77",
+   "id": "e79",
    "kind": "block",
    "name": "Schräger Absorber, Stufe 3",
-   "group": "Podest",
+   "group": "Podest / Schräger Absorber",
    "material": "mw6",
    "at": [
     1.375,
@@ -1734,10 +1770,10 @@
    "enabled": true
   },
   {
-   "id": "e78",
+   "id": "e80",
    "kind": "block",
    "name": "Schräger Absorber, Stufe 4",
-   "group": "Podest",
+   "group": "Podest / Schräger Absorber",
    "material": "mw6",
    "at": [
     1.375,
@@ -1752,10 +1788,10 @@
    "enabled": true
   },
   {
-   "id": "e79",
+   "id": "e81",
    "kind": "block",
    "name": "Schräger Absorber, Stufe 5",
-   "group": "Podest",
+   "group": "Podest / Schräger Absorber",
    "material": "mw6",
    "at": [
     1.375,
@@ -1770,10 +1806,10 @@
    "enabled": true
   },
   {
-   "id": "e80",
+   "id": "e82",
    "kind": "block",
    "name": "Schräger Absorber, Stufe 6",
-   "group": "Podest",
+   "group": "Podest / Schräger Absorber",
    "material": "mw6",
    "at": [
     1.375,
@@ -1788,7 +1824,7 @@
    "enabled": true
   },
   {
-   "id": "e81",
+   "id": "e83",
    "kind": "block",
    "name": "Pasadena 1 Sitz",
    "group": "Reihe 2",
@@ -1806,7 +1842,7 @@
    "enabled": true
   },
   {
-   "id": "e82",
+   "id": "e84",
    "kind": "block",
    "name": "Pasadena 1 Lehne",
    "group": "Reihe 2",
@@ -1824,7 +1860,7 @@
    "enabled": true
   },
   {
-   "id": "e83",
+   "id": "e85",
    "kind": "block",
    "name": "Pasadena 2 Sitz",
    "group": "Reihe 2",
@@ -1842,7 +1878,7 @@
    "enabled": true
   },
   {
-   "id": "e84",
+   "id": "e86",
    "kind": "block",
    "name": "Pasadena 2 Lehne",
    "group": "Reihe 2",
@@ -1860,7 +1896,7 @@
    "enabled": true
   },
   {
-   "id": "e85",
+   "id": "e87",
    "kind": "block",
    "name": "Pasadena 3 Sitz",
    "group": "Reihe 2",
@@ -1878,7 +1914,7 @@
    "enabled": true
   },
   {
-   "id": "e86",
+   "id": "e88",
    "kind": "block",
    "name": "Pasadena 3 Lehne",
    "group": "Reihe 2",
@@ -1896,7 +1932,7 @@
    "enabled": true
   },
   {
-   "id": "e87",
+   "id": "e89",
    "kind": "block",
    "name": "Pasadena 4 Sitz",
    "group": "Reihe 2",
@@ -1914,7 +1950,7 @@
    "enabled": true
   },
   {
-   "id": "e88",
+   "id": "e90",
    "kind": "block",
    "name": "Pasadena 4 Lehne",
    "group": "Reihe 2",
@@ -1932,7 +1968,7 @@
    "enabled": true
   },
   {
-   "id": "e89",
+   "id": "e91",
    "kind": "block",
    "name": "Pasadena Armlehne 1",
    "group": "Reihe 2",
@@ -1950,7 +1986,7 @@
    "enabled": true
   },
   {
-   "id": "e90",
+   "id": "e92",
    "kind": "block",
    "name": "Pasadena Armlehne 2",
    "group": "Reihe 2",
@@ -1968,7 +2004,7 @@
    "enabled": true
   },
   {
-   "id": "e91",
+   "id": "e93",
    "kind": "block",
    "name": "Pasadena Armlehne 3",
    "group": "Reihe 2",
@@ -1986,7 +2022,7 @@
    "enabled": true
   },
   {
-   "id": "e92",
+   "id": "e94",
    "kind": "block",
    "name": "Pasadena Armlehne 4",
    "group": "Reihe 2",
@@ -2004,7 +2040,7 @@
    "enabled": true
   },
   {
-   "id": "e93",
+   "id": "e95",
    "kind": "block",
    "name": "Pasadena Armlehne 5",
    "group": "Reihe 2",
@@ -2022,10 +2058,10 @@
    "enabled": true
   },
   {
-   "id": "e94",
+   "id": "e96",
    "kind": "block",
    "name": "Sessel links: Sitz",
-   "group": "Reihe 1",
+   "group": "Reihe 1 / Sessel links",
    "material": "polster",
    "at": [
     1.33,
@@ -2040,10 +2076,10 @@
    "enabled": true
   },
   {
-   "id": "e95",
+   "id": "e97",
    "kind": "block",
    "name": "Sessel links: Armlehne außen",
-   "group": "Reihe 1",
+   "group": "Reihe 1 / Sessel links",
    "material": "polster",
    "at": [
     1.21,
@@ -2058,10 +2094,10 @@
    "enabled": true
   },
   {
-   "id": "e96",
+   "id": "e98",
    "kind": "block",
    "name": "Sessel links: Armlehne innen",
-   "group": "Reihe 1",
+   "group": "Reihe 1 / Sessel links",
    "material": "polster",
    "at": [
     1.97,
@@ -2076,10 +2112,10 @@
    "enabled": true
   },
   {
-   "id": "e97",
+   "id": "e99",
    "kind": "block",
    "name": "Sessel links: Rückenlehne unten",
-   "group": "Reihe 1",
+   "group": "Reihe 1 / Sessel links",
    "material": "polster",
    "at": [
     1.33,
@@ -2094,10 +2130,10 @@
    "enabled": true
   },
   {
-   "id": "e98",
+   "id": "e100",
    "kind": "block",
    "name": "Sessel links: Rückenlehne oben",
-   "group": "Reihe 1",
+   "group": "Reihe 1 / Sessel links",
    "material": "polster",
    "at": [
     1.33,
@@ -2112,10 +2148,10 @@
    "enabled": true
   },
   {
-   "id": "e99",
+   "id": "e101",
    "kind": "block",
    "name": "Sessel links: Kopfstütze",
-   "group": "Reihe 1",
+   "group": "Reihe 1 / Sessel links",
    "material": "polster",
    "at": [
     1.39,
@@ -2130,10 +2166,10 @@
    "enabled": true
   },
   {
-   "id": "e100",
+   "id": "e102",
    "kind": "block",
    "name": "Sessel rechts: Sitz",
-   "group": "Reihe 1",
+   "group": "Reihe 1 / Sessel rechts",
    "material": "polster",
    "at": [
     2.75,
@@ -2148,10 +2184,10 @@
    "enabled": true
   },
   {
-   "id": "e101",
+   "id": "e103",
    "kind": "block",
    "name": "Sessel rechts: Armlehne außen",
-   "group": "Reihe 1",
+   "group": "Reihe 1 / Sessel rechts",
    "material": "polster",
    "at": [
     3.39,
@@ -2166,10 +2202,10 @@
    "enabled": true
   },
   {
-   "id": "e102",
+   "id": "e104",
    "kind": "block",
    "name": "Sessel rechts: Armlehne innen",
-   "group": "Reihe 1",
+   "group": "Reihe 1 / Sessel rechts",
    "material": "polster",
    "at": [
     2.63,
@@ -2184,10 +2220,10 @@
    "enabled": true
   },
   {
-   "id": "e103",
+   "id": "e105",
    "kind": "block",
    "name": "Sessel rechts: Rückenlehne unten",
-   "group": "Reihe 1",
+   "group": "Reihe 1 / Sessel rechts",
    "material": "polster",
    "at": [
     2.75,
@@ -2202,10 +2238,10 @@
    "enabled": true
   },
   {
-   "id": "e104",
+   "id": "e106",
    "kind": "block",
    "name": "Sessel rechts: Rückenlehne oben",
-   "group": "Reihe 1",
+   "group": "Reihe 1 / Sessel rechts",
    "material": "polster",
    "at": [
     2.75,
@@ -2220,10 +2256,10 @@
    "enabled": true
   },
   {
-   "id": "e105",
+   "id": "e107",
    "kind": "block",
    "name": "Sessel rechts: Kopfstütze",
-   "group": "Reihe 1",
+   "group": "Reihe 1 / Sessel rechts",
    "material": "polster",
    "at": [
     2.81,
@@ -2238,10 +2274,10 @@
    "enabled": true
   },
   {
-   "id": "e106",
+   "id": "e108",
    "kind": "block",
    "name": "Variante: Person im rechten Sessel",
-   "group": "Varianten",
+   "group": "Varianten / Person",
    "material": "person",
    "at": [
     2.85,
@@ -2256,10 +2292,10 @@
    "enabled": false
   },
   {
-   "id": "e107",
+   "id": "e109",
    "kind": "block",
    "name": "Variante: Kopf der Person",
-   "group": "Varianten",
+   "group": "Varianten / Person",
    "material": "holz",
    "at": [
     2.98,

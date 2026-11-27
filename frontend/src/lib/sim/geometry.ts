@@ -7,7 +7,18 @@ export function sigmaOf(mat: Material | undefined): number {
   if (!mat) return -1;
   if (mat.kind === 'air') return 0;
   if (mat.kind === 'porous') return Math.max(1, mat.sigma || 5000);
+  if (mat.kind === 'perforated') return 0;
   return -1;
+}
+
+/**
+ * Lochplatte als Masse: akustische Masse je Fläche M = ρ·(t + 0,85·d)/ε (Plattenstärke t, Lochdurchmesser d,
+ * Lochanteil ε, Mündungskorrektur beidseitig). Verteilt auf die Zellen, die die Platte im Raster belegt.
+ */
+export function massFactor(mat: Material, thickness: number, dx: number): number {
+  const eps = Math.min(1, Math.max(0.01, mat.open ?? 0.3)), d = Math.max(0.001, mat.hole ?? 0.01);
+  const cells = Math.max(1, Math.round(thickness / dx));
+  return Math.max(1, (thickness + 0.85 * d) / eps / (cells * dx));
 }
 
 export function channelsOf(p: Project): { id: string; count: number; names: string[] }[] {
@@ -37,7 +48,8 @@ export function buildSimInput(p: Project, materials: Material[], o: { channel: s
   for (const e of p.elements) {
     if (!e.enabled || e.kind === 'listener') continue;
     const [x, y, z] = e.at, [w, h, d] = e.size;
-    boxes.push({ b: [x, x + w, y, y + h, z, z + d], s: sigmaOf(mats.get(e.material)) });
+    const mat = mats.get(e.material);
+    boxes.push({ b: [x, x + w, y, y + h, z, z + d], s: sigmaOf(mat), m: mat?.kind === 'perforated' ? massFactor(mat, Math.min(w, h, d), o.dx) : undefined });
   }
   const srcEls = p.elements.filter((e): e is SourceElement => e.kind === 'source' && e.enabled && e.channels.includes(o.channel));
   const P = Math.max(1, srcEls.filter((e) => e.polarity > 0).length);

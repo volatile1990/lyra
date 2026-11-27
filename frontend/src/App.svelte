@@ -16,8 +16,8 @@
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); if (e.shiftKey) app.redo(); else app.undo(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); app.redo(); }
-    else if ((e.key === 'Delete' || e.key === 'Backspace') && !typing && app.selectedId) { e.preventDefault(); app.remove(app.selectedId); }
-    else if (e.key === 'Escape' && !typing) app.selectedId = null;
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && !typing && app.selection.length) { e.preventDefault(); app.removeSelection(); }
+    else if (e.key === 'Escape' && !typing) app.select(null);
   }
 </script>
 

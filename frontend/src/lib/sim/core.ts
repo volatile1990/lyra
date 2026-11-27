@@ -2,7 +2,7 @@
 // Läuft im Web Worker. Ergebnis: laufende DFT auf Schnittebenen, an Hörplätzen und in einem 10-cm-Volumen,
 // dazu Einzelbilder der ersten Millisekunden für die Impulsanimation.
 
-export interface SimBox { b: [number, number, number, number, number, number]; s: number }   // x0,x1,y0,y1,z0,z1 · s: −1 schallhart, 0 Luft, >0 Pa·s/m²
+export interface SimBox { b: [number, number, number, number, number, number]; s: number; m?: number }   // x0,x1,y0,y1,z0,z1 · s: −1 schallhart, 0 Luft, >0 Pa·s/m² · m: Dichtefaktor (Lochplatte als Masse)
 export interface SimSource { x: number; y: number; z: number; dir: [number, number, number]; w: number; delay: number }
 export interface SimInput {
   W: number; H: number; L: number; dx: number; T: number;
@@ -27,6 +27,7 @@ export function createSim(m: SimInput) {
   const nx = NX + 2, ny = NY + 2, nz = NZ + 2, sx = ny * nz, N = nx * ny * nz;
   const id = (i: number, j: number, k: number) => (i * ny + j) * nz + k;
   const sig = new Float32Array(N).fill(-1);
+  const mf = new Float32Array(N).fill(1);
   for (let i = 1; i <= NX; i++) for (let j = 1; j <= NY; j++) for (let k = 1; k <= NZ; k++) sig[id(i, j, k)] = 0;
   const rng = (a: number, b: number, n: number): [number, number] => {
     let i0 = Math.ceil(a / dx + 0.5), i1 = Math.floor(b / dx + 0.5);
@@ -37,7 +38,12 @@ export function createSim(m: SimInput) {
     const [x0, x1, y0, y1, z0, z1] = bx.b;
     if (x1 <= x0 || y1 <= y0 || z1 <= z0) continue;
     const [i0, i1] = rng(x0, x1, NX), [j0, j1] = rng(y0, y1, NY), [k0, k1] = rng(z0, z1, NZ);
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const b0 = id(i, j, 0); for (let k = k0; k <= k1; k++) sig[b0 + k] = bx.s; }
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const b0 = id(i, j, 0); for (let k = k0; k <= k1; k++) {
+      // Lochplatte (m > 1): Dämmung in derselben Zelle bleibt erhalten, sonst Luft mit Masse. Wichtig, wenn das Raster
+      // gröber als die Platte ist und beide in eine Zelle fallen.
+      if (bx.m && bx.m > 1) { if (!(sig[b0 + k] > 0)) sig[b0 + k] = 0; mf[b0 + k] = bx.m; }
+      else { sig[b0 + k] = bx.s; mf[b0 + k] = 1; }
+    } }
   }
   const cellOf = (x: number, y: number, z: number): [number, number, number] => [
     Math.min(NX, Math.max(1, Math.floor(x / dx) + 1)), Math.min(NY, Math.max(1, Math.floor(y / dx) + 1)), Math.min(NZ, Math.max(1, Math.floor(z / dx) + 1))];
@@ -47,7 +53,8 @@ export function createSim(m: SimInput) {
   const coef = (A: Float32Array, B: Float32Array, off: number) => {
     for (let q = 0; q < N - off; q++) {
       const a = sig[q], b = sig[q + off]; if (a < 0 || b < 0) continue;
-      const al = (a + b) / 2 * dt / (2 * rho); A[q] = (1 - al) / (1 + al); B[q] = dt / (rho * dx) / (1 + al);
+      const re = rho * (mf[q] + mf[q + off]) / 2;            // Lochplatten wirken als zusätzliche Masse
+      const al = (a + b) / 2 * dt / (2 * re); A[q] = (1 - al) / (1 + al); B[q] = dt / (re * dx) / (1 + al);
     }
   };
   coef(Ax, Bx, sx); coef(Ay, By, nz); coef(Az, Bz, 1);
@@ -58,7 +65,7 @@ export function createSim(m: SimInput) {
   const sT = m.sT, t0 = 5 * sT;
   const srcs = m.sources.map((s) => {
     let [i, j, k] = cellOf(s.x, s.y, s.z);
-    for (let n = 0; n < 8 && sig[id(i, j, k)] !== 0; n++) {   // aus Gehäuse oder Dämmung heraus in den Raum
+    for (let n = 0; n < 8 && (sig[id(i, j, k)] !== 0 || mf[id(i, j, k)] > 1); n++) {   // aus Gehäuse oder Dämmung heraus in den Raum
       i = Math.min(NX, Math.max(1, i + s.dir[0])); j = Math.min(NY, Math.max(1, j + s.dir[1])); k = Math.min(NZ, Math.max(1, k + s.dir[2]));
     }
     return { q: id(i, j, k), w: s.w, delay: s.delay, pos: [(i - 0.5) * dx, (j - 0.5) * dx, (k - 0.5) * dx] as [number, number, number] };
@@ -74,11 +81,11 @@ export function createSim(m: SimInput) {
   const probes = m.probes.map((pr) => { const [i, j, k] = cellOf(pr.x, pr.y, pr.z); cells.push(id(i, j, k)); return { id: pr.id, off: cells.length - 1 }; });
   const nP = cells.length, CQ = Int32Array.from(cells);
   const mask = new Int8Array(nPlane);
-  for (let q = 0; q < nPlane; q++) { const s = sig[CQ[q]]; mask[q] = s < 0 ? 2 : (s > 0 ? 1 : 0); }
+  for (let q = 0; q < nPlane; q++) { const s = sig[CQ[q]]; mask[q] = s < 0 ? 2 : (s > 0 || mf[CQ[q]] > 1 ? 1 : 0); }
 
   const vs = Math.max(1, Math.round(0.1 / dx)), VQl: number[] = [], vposl: number[] = [];
   for (let i = 1; i <= NX; i += vs) for (let j = 1; j <= NY; j += vs) for (let k = 1; k <= NZ; k += vs) {
-    const q = id(i, j, k); if (sig[q] !== 0) continue; VQl.push(q); vposl.push((i - 0.5) * dx, (j - 0.5) * dx, (k - 0.5) * dx);
+    const q = id(i, j, k); if (sig[q] !== 0 || mf[q] > 1) continue; VQl.push(q); vposl.push((i - 0.5) * dx, (j - 0.5) * dx, (k - 0.5) * dx);
   }
   const nV = VQl.length, VQ = Int32Array.from(VQl), vv = new Float32Array(nV);
 
@@ -104,7 +111,9 @@ export function createSim(m: SimInput) {
         vy[q] = Ay[q] * vy[q] - By[q] * (p[q + nz] - pq);
         vz[q] = Az[q] * vz[q] - Bz[q] * (p[q + 1] - pq);
       }
-      for (let q = sx; q < N; q++) p[q] -= Kp * (vx[q] - vx[q - sx] + vy[q] - vy[q - nz] + vz[q] - vz[q - 1]);
+      // Lochplatten: Dichte und Steifigkeit um denselben Faktor erhöht. So bleibt die Schallgeschwindigkeit gleich,
+      // die Schicht hat keine eigene Resonanz und wirkt wie eine dünne Masse (Massegesetz).
+      for (let q = sx; q < N; q++) p[q] -= Kp * mf[q] * (vx[q] - vx[q - sx] + vy[q] - vy[q - nz] + vz[q] - vz[q - 1]);
       const t = n * dt;
       for (const s of srcs) { const u = (t - t0 - s.delay) / sT; if (u > -8 && u < 8) p[s.q] += Ks * s.w * Math.exp(-0.5 * u * u); }
       if (n % Da === 0 && n / Da < nFr) {

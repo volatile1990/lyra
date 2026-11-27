@@ -3,12 +3,14 @@
 
 export type Vec3 = [number, number, number];
 
-export type MaterialKind = 'rigid' | 'porous' | 'air';
+export type MaterialKind = 'rigid' | 'porous' | 'air' | 'perforated';
 export interface Material {
   id: string;
   name: string;
   kind: MaterialKind;
   sigma?: number;          // Strömungswiderstand in Pa·s/m² (nur porös)
+  open?: number;           // Lochanteil 0…1 (nur Lochplatte)
+  hole?: number;           // Lochdurchmesser in m (nur Lochplatte)
   color: string;
   note?: string;
 }

@@ -17,7 +17,7 @@ class AppState {
   templates = $state<TemplateInfo[]>([]);
   project = $state<Project | null>(null);
   materials = $state<Material[]>([]);
-  selectedId = $state<string | null>(null);
+  selection = $state<string[]>([]);
   saveState = $state<'saved' | 'saving' | 'dirty' | 'error'>('saved');
   message = $state('');
   matState = $state<'saved' | 'dirty' | 'saving' | 'error'>('saved');
@@ -41,7 +41,9 @@ class AppState {
   private worker: Worker | null = null;
   private lastSimKey = '';
 
-  selected = $derived(this.project?.elements.find((e) => e.id === this.selectedId) ?? null);
+  selected = $derived(this.selection.length === 1 ? this.project?.elements.find((e) => e.id === this.selection[0]) ?? null : null);
+  selectedMany = $derived(this.project ? this.project.elements.filter((e) => this.selection.includes(e.id)) : []);
+  get selectedId() { return this.selection.length === 1 ? this.selection[0] : null; }
   channels = $derived(this.project ? channelsOf(this.project) : []);
   materialMap = $derived(new Map(this.materials.map((m) => [m.id, m])));
 
@@ -62,7 +64,7 @@ class AppState {
       const p = await api.project(id);
       p.measurements ||= [];
       if (!this.projects.some((x) => x.id === id)) this.projects = await api.projects();
-      this.project = p; this.selectedId = null; this.history = []; this.future = []; this.syncUndo();
+      this.project = p; this.selection = []; this.history = []; this.future = []; this.syncUndo();
       this.result = null; this.ref = null; this.lastSimKey = '';
       const firstListener = p.elements.find((e) => e.kind === 'listener');
       this.sel = { kind: 'probe', id: firstListener?.id || '' };
@@ -119,25 +121,77 @@ class AppState {
     const at: Vec3 = tpl.kind === 'listener' ? [r.width / 2, 1.1, r.length * 0.6] : [round(r.width / 2 - size[0] / 2), 0, round(r.length / 2 - size[2] / 2)];
     const el = { ...clone(tpl), id: newId(), at } as RoomElement;
     this.edit((p) => { p.elements.push(el); });
-    this.selectedId = el.id;
+    this.selection = [el.id];
   }
-  duplicate(id: string, mirror = false) {
-    if (!this.project) return;
-    const src = this.project.elements.find((e) => e.id === id); if (!src) return;
-    const W = this.project.room.width;
-    const el = clone($state.snapshot(src)) as RoomElement; el.id = newId();
-    if (mirror) {
-      const w = el.kind === 'listener' ? 0 : el.size[0];
-      el.at = [round(W - el.at[0] - w), el.at[1], el.at[2]];
-      el.name = swapSide(el.name);
-      if (el.kind === 'source') { el.face = el.face === 'left' ? 'right' : el.face === 'right' ? 'left' : el.face; el.channels = el.channels.map(swapChannel); }
-    } else { el.name = el.name + ' (Kopie)'; el.at = [round(el.at[0] + 0.1), el.at[1], round(el.at[2] + 0.1)]; }
-    this.edit((p) => { const i = p.elements.findIndex((e) => e.id === id); p.elements.splice(i + 1, 0, el); });
-    this.selectedId = el.id;
+  // ---------- Auswahl und Baugruppen ----------
+  // Gruppen sind Pfade wie „Reihe 1 / Sessel links“. Eine Baugruppe umfasst alle Elemente darunter.
+  select(id: string | null, additive = false) {
+    if (!id) { this.selection = []; return; }
+    if (additive) this.selection = this.selection.includes(id) ? this.selection.filter((x) => x !== id) : [...this.selection, id];
+    else this.selection = [id];
   }
-  remove(id: string) { this.edit((p) => { p.elements = p.elements.filter((e) => e.id !== id); p.measurements = p.measurements.filter((m) => m.listener !== id); }); if (this.selectedId === id) this.selectedId = null; }
+  inGroup(path: string) { return (this.project?.elements || []).filter((e) => e.group === path || e.group.startsWith(path + ' / ')).map((e) => e.id); }
+  selectGroup(path: string, additive = false) {
+    const ids = this.inGroup(path);
+    this.selection = additive ? [...new Set([...this.selection, ...ids])] : ids;
+  }
+  /** gemeinsamer Gruppenpfad der Auswahl (oder leer) */
+  commonGroup(): string {
+    const els = this.selectedMany; if (!els.length) return '';
+    let parts = els[0].group.split(' / ');
+    for (const e of els) { const q = e.group.split(' / '); let i = 0; while (i < parts.length && parts[i] === q[i]) i++; parts = parts.slice(0, i); }
+    return parts.join(' / ');
+  }
+  moveSelection(delta: Vec3) {
+    const ids = new Set(this.selection); if (!ids.size || delta.every((d) => Math.abs(d) < 0.0005)) return;
+    this.edit((p) => { p.elements.forEach((e) => { if (ids.has(e.id)) e.at = [round3(e.at[0] + delta[0]), round3(e.at[1] + delta[1]), round3(e.at[2] + delta[2])]; }); });
+  }
+  duplicateSelection(mirror = false) {
+    if (!this.project || !this.selection.length) return;
+    const W = this.project.room.width, ids = new Set(this.selection), group = this.commonGroup();
+    const many = ids.size > 1;
+    const copies: RoomElement[] = [];
+    for (const src of this.project.elements) {
+      if (!ids.has(src.id)) continue;
+      const el = clone($state.snapshot(src)) as RoomElement; el.id = newId();
+      if (mirror) {
+        const w = el.kind === 'listener' ? 0 : el.size[0];
+        el.at = [round3(W - el.at[0] - w), el.at[1], el.at[2]];
+        el.name = swapSide(el.name); el.group = swapSide(el.group);
+        if (el.kind === 'source') { el.face = el.face === 'left' ? 'right' : el.face === 'right' ? 'left' : el.face; el.channels = el.channels.map(swapChannel); }
+      } else {
+        el.at = [round3(el.at[0] + 0.2), el.at[1], round3(el.at[2] + 0.2)];
+        if (many && group) el.group = group + ' (Kopie)' + el.group.slice(group.length); else el.name = el.name + ' (Kopie)';
+      }
+      if (mirror && many && group && swapSide(group) === group) el.group = group + ' (gespiegelt)' + el.group.slice(group.length);
+      copies.push(el);
+    }
+    this.edit((p) => { const last = Math.max(...p.elements.map((e, i) => (ids.has(e.id) ? i : -1))); p.elements.splice(last + 1, 0, ...copies); });
+    this.selection = copies.map((e) => e.id);
+  }
+  removeSelection() {
+    const ids = new Set(this.selection); if (!ids.size) return;
+    this.edit((p) => { p.elements = p.elements.filter((e) => !ids.has(e.id)); p.measurements = p.measurements.filter((m) => !ids.has(m.listener)); });
+    this.selection = [];
+  }
+  setSelection(patch: { group?: string; material?: string; enabled?: boolean }) {
+    const ids = new Set(this.selection);
+    this.edit((p) => { p.elements.forEach((e) => {
+      if (!ids.has(e.id)) return;
+      if (patch.group !== undefined) e.group = patch.group;
+      if (patch.enabled !== undefined) e.enabled = patch.enabled;
+      if (patch.material !== undefined && e.kind === 'block') e.material = patch.material;
+    }); });
+  }
+  /** Gruppenpfad der Auswahl umbenennen: gemeinsamen Anfang ersetzen, Untergruppen bleiben erhalten */
+  regroupSelection(to: string) {
+    const from = this.commonGroup(), ids = new Set(this.selection), target = normGroup(to); if (!target) return;
+    this.edit((p) => { p.elements.forEach((e) => { if (ids.has(e.id)) e.group = from ? target + e.group.slice(from.length) : target; }); });
+  }
+  duplicate(id: string, mirror = false) { this.selection = [id]; this.duplicateSelection(mirror); }
+  remove(id: string) { this.selection = [id]; this.removeSelection(); }
   move(id: string, dir: -1 | 1) { this.edit((p) => { const i = p.elements.findIndex((e) => e.id === id), j = i + dir; if (i < 0 || j < 0 || j >= p.elements.length) return; [p.elements[i], p.elements[j]] = [p.elements[j], p.elements[i]]; }); }
-  setGroupEnabled(group: string, on: boolean) { this.edit((p) => { p.elements.forEach((e) => { if (e.group === group) e.enabled = on; }); }); }
+  setGroupEnabled(group: string, on: boolean) { const ids = new Set(this.inGroup(group)); this.edit((p) => { p.elements.forEach((e) => { if (ids.has(e.id)) e.enabled = on; }); }); }
 
   // ---------- Materialien ----------
   setMaterials(fn: (m: Material[]) => void) {
@@ -204,6 +258,8 @@ class AppState {
 }
 
 const round = (v: number) => Math.round(v * 100) / 100;
+const round3 = (v: number) => Math.round(v * 1000) / 1000;
+export const normGroup = (g: string) => g.split('/').map((s) => s.trim()).filter(Boolean).join(' / ');
 function swapSide(n: string) { return n.replace(/links|rechts/g, (m) => (m === 'links' ? 'rechts' : 'links')).replace(/Links|Rechts/g, (m) => (m === 'Links' ? 'Rechts' : 'Links')); }
 function swapChannel(c: string) {
   const map: Record<string, string> = { L: 'R', R: 'L', FWL: 'FWR', FWR: 'FWL', SL: 'SR', SR: 'SL', SBL: 'SBR', SBR: 'SBL', TFL: 'TFR', TFR: 'TFL', TSL: 'TSR', TSR: 'TSL', TSBL: 'TSBR', TSBR: 'TSBL' };

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
   import { FACE_LABEL, type Face, type RoomElement, type Vec3 } from '../lib/types';
+  import { normGroup } from '../lib/app.svelte';
 
   let { el }: { el: RoomElement } = $props();
 
@@ -9,6 +10,7 @@
   const mats = $derived(app.materials);
   const matsByKind = $derived([
     { label: 'Porös (Dämmung)', list: mats.filter((m) => m.kind === 'porous') },
+    { label: 'Lochplatten', list: mats.filter((m) => m.kind === 'perforated') },
     { label: 'Schallhart', list: mats.filter((m) => m.kind === 'rigid') },
     { label: 'Luft', list: mats.filter((m) => m.kind === 'air') }
   ]);
@@ -37,6 +39,7 @@
     <div class="tools">
       <button class="icon" title="Nach oben (früher setzen)" aria-label="Nach oben" onclick={() => app.move(el.id, -1)}>↑</button>
       <button class="icon" title="Nach unten (später setzen)" aria-label="Nach unten" onclick={() => app.move(el.id, 1)}>↓</button>
+      {#if app.inGroup(el.group).length > 1}<button class="small ghost" title="Alle Elemente dieser Baugruppe auswählen" onclick={() => app.selectGroup(el.group)}>Baugruppe</button>{/if}
       <button class="small ghost" onclick={() => app.duplicate(el.id)}>Kopie</button>
       <button class="small ghost" onclick={() => app.duplicate(el.id, true)}>Spiegeln</button>
       <button class="small danger" onclick={() => app.remove(el.id)}>Entfernen</button>
@@ -47,7 +50,7 @@
   <input id="pName" type="text" value={el.name} onchange={(e) => app.update(el.id, { name: (e.target as HTMLInputElement).value })} />
   <div class="two">
     <div class="row"><label class="lbl" for="pGroup">Gruppe</label>
-      <input id="pGroup" type="text" list="groupList" value={el.group} onchange={(e) => app.update(el.id, { group: (e.target as HTMLInputElement).value.trim() || 'Ohne Gruppe' })} />
+      <input id="pGroup" type="text" list="groupList" value={el.group} onchange={(e) => app.update(el.id, { group: normGroup((e.target as HTMLInputElement).value) || 'Ohne Gruppe' })} />
       <datalist id="groupList">{#each groupsAll as g (g)}<option value={g}></option>{/each}</datalist></div>
     <label class="chk"><input type="checkbox" checked={el.enabled} onchange={(e) => app.update(el.id, { enabled: (e.target as HTMLInputElement).checked })} /> aktiv</label>
   </div>
@@ -57,7 +60,7 @@
     <select id="pMat" value={el.material} onchange={(e) => app.update(el.id, { material: (e.target as HTMLSelectElement).value })}>
       {#each matsByKind as g (g.label)}{#if g.list.length}<optgroup label={g.label}>{#each g.list as m (m.id)}<option value={m.id}>{m.name}</option>{/each}</optgroup>{/if}{/each}
     </select>
-    {#if curMat}<p class="note">{curMat.kind === 'porous' ? 'Strömungswiderstand ' + ((curMat.sigma || 0) / 1000).toLocaleString('de-DE') + ' kPa·s/m². ' : ''}{curMat.note || ''}</p>{/if}
+    {#if curMat}<p class="note">{curMat.kind === 'porous' ? 'Strömungswiderstand ' + ((curMat.sigma || 0) / 1000).toLocaleString('de-DE') + ' kPa·s/m². ' : curMat.kind === 'perforated' ? Math.round((curMat.open || 0) * 100) + ' % offen, Löcher ' + Math.round((curMat.hole || 0) * 1000) + ' mm, Plattenstärke = kleinste Abmessung. ' : ''}{curMat.note || ''}</p>{/if}
   {/if}
 
   <p class="lbl">{el.kind === 'listener' ? 'Position, cm' : 'Ecke vorn links unten, cm'}</p>

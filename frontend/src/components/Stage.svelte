@@ -25,9 +25,13 @@
 
   onMount(() => {
     vp = new Viewport(host, {
-      element: (id) => { app.selectedId = id; const e = id ? app.project?.elements.find((x) => x.id === id) : null; if (e?.kind === 'listener') app.sel = { kind: 'probe', id: e.id }; },
+      element: (id, mods) => {
+        const e = id ? app.project?.elements.find((x) => x.id === id) : null;
+        if (mods.group && e) app.selectGroup(e.group, mods.additive); else app.select(id, mods.additive);
+        if (e?.kind === 'listener' && !mods.group) app.sel = { kind: 'probe', id: e.id };
+      },
       plane: (plane, c, world) => { app.sel = { kind: 'plane', plane, c, world }; },
-      moved: (id, at) => app.update(id, { at })
+      moved: (_ids, delta) => app.moveSelection(delta)
     });
     readTheme();
     const mq = matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener('change', readTheme);
@@ -50,7 +54,7 @@
     const _rev = app.revision, ghost = app.view.ghost, lab = labels, d = dark; void _rev; void d;
     if (vp && app.project) vp.setProject($state.snapshot(app.project) as never, new Map(app.materials.map((m) => [m.id, $state.snapshot(m) as never])), ghost, lab);
   });
-  $effect(() => { vp?.setSelected(app.selectedId); });
+  $effect(() => { vp?.setSelected([...app.selection]); });
   $effect(() => { vp?.setShowModel(app.view.showModel); });
 
   function paint() {

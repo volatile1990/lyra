@@ -46,7 +46,8 @@ export function validateMaterials(list) {
     if (!m || typeof m.id !== 'string' || !ID.test(m.id)) throw new StoreError(400, 'Ein Material hat keine gültige ID.');
     if (ids.has(m.id)) throw new StoreError(400, 'Die Material-ID ' + m.id + ' ist doppelt.');
     ids.add(m.id);
-    if (!['rigid', 'porous', 'air'].includes(m.kind)) throw new StoreError(400, 'Material ' + m.id + ': unbekannte Art.');
+    if (!['rigid', 'porous', 'air', 'perforated'].includes(m.kind)) throw new StoreError(400, 'Material ' + m.id + ': unbekannte Art.');
+    if (m.kind === 'perforated' && !(m.open > 0 && m.open <= 1 && m.hole > 0 && m.hole < 1)) throw new StoreError(400, 'Material ' + m.id + ': Lochanteil oder Lochdurchmesser fehlt.');
     if (m.kind === 'porous' && !(m.sigma > 0 && m.sigma <= 1e6)) throw new StoreError(400, 'Material ' + m.id + ': Strömungswiderstand fehlt.');
   }
   return list;
@@ -60,8 +61,23 @@ export async function createStore({ dataDir, seedDir }) {
   await fs.mkdir(projDir, { recursive: true });
   await fs.mkdir(trashDir, { recursive: true });
 
-  // Erster Start: Materialbibliothek und Beispielprojekt anlegen
-  if (!(await exists(matFile))) await fs.copyFile(path.join(seedDir, 'materials.json'), matFile);
+  // Erster Start: Materialbibliothek und Beispielprojekt anlegen. Später neu hinzugekommene Standardmaterialien
+  // (Feld "since") werden einmalig ergänzt; was der Nutzer danach löscht, kommt nicht wieder.
+  const seedMats = JSON.parse(await fs.readFile(path.join(seedDir, 'materials.json'), 'utf8'));
+  const seedVersion = Math.max(1, ...seedMats.map((m) => m.since || 1));
+  const stateFile = path.join(dataDir, 'seed-state.json');
+  if (!(await exists(matFile))) {
+    await writeAtomic(matFile, JSON.stringify(seedMats.map(({ since, ...m }) => m), null, 1));
+    await writeAtomic(stateFile, JSON.stringify({ materials: seedVersion }));
+  } else {
+    const st = (await exists(stateFile)) ? JSON.parse(await fs.readFile(stateFile, 'utf8')) : { materials: 1 };
+    if ((st.materials || 1) < seedVersion) {
+      const cur = JSON.parse(await fs.readFile(matFile, 'utf8'));
+      const add = seedMats.filter((m) => (m.since || 1) > (st.materials || 1) && !cur.some((c) => c.id === m.id)).map(({ since, ...m }) => m);
+      if (add.length) await writeAtomic(matFile, JSON.stringify([...cur, ...add], null, 1));
+      await writeAtomic(stateFile, JSON.stringify({ ...st, materials: seedVersion }));
+    }
+  }
   if ((await fs.readdir(projDir)).filter((f) => f.endsWith('.json')).length === 0) {
     for (const f of await fs.readdir(tplDir)) {
       const tpl = JSON.parse(await fs.readFile(path.join(tplDir, f), 'utf8'));
@@ -140,6 +156,6 @@ export async function createStore({ dataDir, seedDir }) {
     },
     async getMaterials() { return JSON.parse(await fs.readFile(matFile, 'utf8')); },
     async saveMaterials(list) { validateMaterials(list); await writeAtomic(matFile, JSON.stringify(list, null, 1)); return { count: list.length }; },
-    async defaultMaterials() { return JSON.parse(await fs.readFile(path.join(seedDir, 'materials.json'), 'utf8')); }
+    async defaultMaterials() { return seedMats.map(({ since, ...m }) => m); }
   };
 }

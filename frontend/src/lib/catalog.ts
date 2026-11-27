@@ -9,6 +9,7 @@ export const CATALOG: Tpl[] = [
   { label: 'Deckenabsorber 120 × 120 × 20', hint: 'liegend unter der Decke', make: () => ({ kind: 'block', name: 'Deckenabsorber', group: 'Absorber', material: 'gw5', size: [1.2, 0.2, 1.2], enabled: true }) },
   { label: 'Eckabsorber 40 × 40, raumhoch', hint: 'Mineralwolle 10 kPa·s/m²', make: () => ({ kind: 'block', name: 'Eckabsorber', group: 'Absorber', material: 'mw10', size: [0.4, 2.3, 0.4], enabled: true }) },
   { label: 'Diffusor 60 × 60 × 15', hint: 'schallhart, Holz', make: () => ({ kind: 'block', name: 'Diffusor', group: 'Diffusoren', material: 'holz', size: [0.15, 0.6, 0.6], enabled: true }) },
+  { label: 'Lochplatte 120 × 60', hint: 'vor Absorber, 16 mm', make: () => ({ kind: 'block', name: 'Lochplatte', group: 'Absorber', material: 'lochplatte', size: [0.016, 0.6, 1.2], enabled: true }) },
   { label: 'Platte, Wand', hint: 'schallhart, 2 cm', make: () => ({ kind: 'block', name: 'Platte', group: 'Bauteile', material: 'holz', size: [1.0, 1.0, 0.02], enabled: true }) },
   { label: 'Freiraum', hint: 'Luft, schneidet frei', make: () => ({ kind: 'block', name: 'Freiraum', group: 'Bauteile', material: 'luft', size: [0.5, 0.5, 0.5], enabled: true }) },
   { label: 'Sessel', hint: 'Polster', make: () => ({ kind: 'block', name: 'Sessel', group: 'Sitze', material: 'polster', size: [0.85, 1.0, 0.85], enabled: true }) },

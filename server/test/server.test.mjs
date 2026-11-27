@@ -51,3 +51,22 @@ test('Oberfläche und Single-Page-Rückfall', async () => {
   const r = await fetch(base + '/projekt/eclipse'); assert.equal(r.status, 200); assert.match(await r.text(), /Lyra/);
   const t = await fetch(base + '/../../etc/passwd'); assert.notEqual(t.status, 500);
 });
+
+test('Neue Standardmaterialien kommen einmalig in eine bestehende Bibliothek', async () => {
+  const d = await fs.mkdtemp(path.join(os.tmpdir(), 'lyra-mat-'));
+  const data = path.join(d, 'data'); await fs.mkdir(data, { recursive: true });
+  // Bestand wie vor Version 2: ohne Lochplatten, ohne seed-state.json, mit eigenem Material
+  await fs.writeFile(path.join(data, 'materials.json'), JSON.stringify([{ id: 'gw5', name: 'Glaswolle', kind: 'porous', sigma: 5000, color: '#d9a1c4' }, { id: 'eigen-1', name: 'Eigen', kind: 'rigid', color: '#000000' }]));
+  const s1 = await createServer({ dataDir: data, staticDir: d });
+  let mats = await s1.store.getMaterials();
+  assert.ok(mats.some((m) => m.id === 'binary' && m.kind === 'perforated' && !('since' in m)), 'Binary-Platte ergänzt');
+  assert.ok(mats.some((m) => m.id === 'eigen-1'), 'eigenes Material bleibt');
+  assert.ok(!mats.some((m) => m.id === 'polster'), 'alte Standardmaterialien werden nicht erneut eingefügt');
+  // vom Nutzer gelöscht: kommt beim nächsten Start nicht wieder
+  await s1.store.saveMaterials(mats.filter((m) => m.id !== 'binary'));
+  const s2 = await createServer({ dataDir: data, staticDir: d });
+  mats = await s2.store.getMaterials();
+  assert.ok(!mats.some((m) => m.id === 'binary'));
+  await assert.rejects(s2.store.saveMaterials([{ id: 'x', name: 'x', kind: 'perforated', color: '#000000', open: 0 }]), /Lochanteil/);
+  await fs.rm(d, { recursive: true, force: true });
+});

@@ -3,24 +3,38 @@
   import { CATALOG } from '../lib/catalog';
   import type { RoomElement } from '../lib/types';
   import Properties from './Properties.svelte';
+  import SelectionPanel from './SelectionPanel.svelte';
 
   let filter = $state('');
   let closed = $state<Record<string, boolean>>({});
 
-  const groups = $derived.by(() => {
-    const p = app.project; if (!p) return [];
+  // Baum aus Gruppenpfaden wie „Reihe 1 / Sessel links“
+  type Node = { name: string; path: string; children: Node[]; items: RoomElement[]; ids: string[]; on: number };
+  const tree = $derived.by(() => {
+    const p = app.project; if (!p) return [] as Node[];
     const q = filter.trim().toLowerCase();
-    const map = new Map<string, { el: RoomElement; index: number }[]>();
-    p.elements.forEach((el, index) => {
-      if (q && !(el.name.toLowerCase().includes(q) || el.group.toLowerCase().includes(q))) return;
-      const g = el.group || 'Ohne Gruppe'; if (!map.has(g)) map.set(g, []); map.get(g)!.push({ el, index });
-    });
-    return [...map.entries()].map(([name, items]) => ({ name, items, on: items.filter((i) => i.el.enabled).length }));
+    const root: Node = { name: '', path: '', children: [], items: [], ids: [], on: 0 };
+    for (const el of p.elements) {
+      if (q && !(el.name.toLowerCase().includes(q) || el.group.toLowerCase().includes(q))) continue;
+      let node = root, path = '';
+      for (const part of (el.group || 'Ohne Gruppe').split(' / ')) {
+        path = path ? path + ' / ' + part : part;
+        let c = node.children.find((x) => x.name === part);
+        if (!c) { c = { name: part, path, children: [], items: [], ids: [], on: 0 }; node.children.push(c); }
+        c.ids.push(el.id); if (el.enabled) c.on++;
+        node = c;
+      }
+      node.items.push(el);
+    }
+    return root.children;
   });
+  const selSet = $derived(new Set(app.selection));
+  const groupSelected = (n: Node) => n.ids.length > 0 && n.ids.every((id) => selSet.has(id));
 
   const swatch = (el: RoomElement) => (el.kind === 'listener' ? 'var(--accent)' : app.materialMap.get(el.material)?.color || '#888');
   const kindIcon = (el: RoomElement) => (el.kind === 'source' ? 'Quelle' : el.kind === 'listener' ? 'Hörplatz' : '');
   const cm = (v: number) => Math.round(v * 1000) / 10;
+  const mod = (e: MouseEvent) => e.ctrlKey || e.metaKey || e.shiftKey;
 
   function setRoom(key: 'width' | 'length' | 'height', ev: Event) {
     const v = Number((ev.target as HTMLInputElement).value) / 100;
@@ -33,6 +47,31 @@
     app.add(CATALOG[i].make() as never);
   }
 </script>
+
+{#snippet node(n: Node, depth: number)}
+  <div class="grp" style:--d={depth}>
+    <div class="gh" class:gsel={groupSelected(n)}>
+      <button class="tw" onclick={() => (closed[n.path] = !closed[n.path])} aria-expanded={!closed[n.path]} aria-label={(closed[n.path] ? 'Aufklappen: ' : 'Zuklappen: ') + n.name}>{closed[n.path] ? '▸' : '▾'}</button>
+      <input type="checkbox" checked={n.on === n.ids.length} indeterminate={n.on > 0 && n.on < n.ids.length}
+        aria-label={'Baugruppe ' + n.path + ' ein- oder ausschalten'} onchange={(e) => app.setGroupEnabled(n.path, (e.target as HTMLInputElement).checked)} />
+      <button class="gt" title="Ganze Baugruppe auswählen" onclick={(e) => app.selectGroup(n.path, mod(e))}>{n.name}</button>
+      <span class="cnt">{n.on}/{n.ids.length}</span>
+    </div>
+    {#if !closed[n.path]}
+      {#each n.children as c (c.path)}{@render node(c, depth + 1)}{/each}
+      {#each n.items as el (el.id)}
+        <div class="item" class:sel={selSet.has(el.id)} class:off={!el.enabled} role="treeitem" aria-selected={selSet.has(el.id)} style:--d={depth + 1}>
+          <input type="checkbox" checked={el.enabled} aria-label={el.name + ' aktiv'} onchange={(e) => app.update(el.id, { enabled: (e.target as HTMLInputElement).checked })} />
+          <button class="it" onclick={(e) => app.select(el.id, mod(e))}>
+            <span class="sw" style:background={swatch(el)} class:round={el.kind === 'listener'}></span>
+            <span class="nm">{el.name}</span>
+            {#if kindIcon(el)}<span class="kind">{kindIcon(el)}</span>{/if}
+          </button>
+        </div>
+      {/each}
+    {/if}
+  </div>
+{/snippet}
 
 {#if app.project}
   {@const p = app.project}
@@ -54,33 +93,12 @@
     <input id="filter" type="text" placeholder="Suchen" bind:value={filter} aria-label="Elemente filtern" />
   </div>
 
-  <div class="list" role="tree" aria-label="Elemente des Raums">
-    {#each groups as g (g.name)}
-      <div class="grp">
-        <div class="gh">
-          <input type="checkbox" checked={g.on === g.items.length} indeterminate={g.on > 0 && g.on < g.items.length}
-            aria-label={'Gruppe ' + g.name + ' ein- oder ausschalten'} onchange={(e) => app.setGroupEnabled(g.name, (e.target as HTMLInputElement).checked)} />
-          <button class="gt" onclick={() => (closed[g.name] = !closed[g.name])} aria-expanded={!closed[g.name]}>{closed[g.name] ? '▸' : '▾'} {g.name}</button>
-          <span class="cnt">{g.on}/{g.items.length}</span>
-        </div>
-        {#if !closed[g.name]}
-          {#each g.items as { el } (el.id)}
-            <div class="item" class:sel={el.id === app.selectedId} class:off={!el.enabled} role="treeitem" aria-selected={el.id === app.selectedId}>
-              <input type="checkbox" checked={el.enabled} aria-label={el.name + ' aktiv'} onchange={(e) => app.update(el.id, { enabled: (e.target as HTMLInputElement).checked })} />
-              <button class="it" onclick={() => (app.selectedId = el.id)}>
-                <span class="sw" style:background={swatch(el)} class:round={el.kind === 'listener'}></span>
-                <span class="nm">{el.name}</span>
-                {#if kindIcon(el)}<span class="kind">{kindIcon(el)}</span>{/if}
-              </button>
-            </div>
-          {/each}
-        {/if}
-      </div>
-    {/each}
+  <div class="list" role="tree" aria-label="Elemente des Raums" aria-multiselectable="true">
+    {#each tree as n (n.path)}{@render node(n, 0)}{/each}
   </div>
-  <p class="note">Elemente werden in dieser Reihenfolge in den Raum gesetzt: spätere überschreiben frühere. So schneidet „Freiraum“ Platz aus einer Dämmung.</p>
+  <p class="note">Klick auf einen Gruppennamen oder Doppelklick in der 3D-Ansicht wählt die ganze Baugruppe; mit Strg oder Umschalt ergänzt ein Klick die Auswahl. Spätere Elemente überschreiben frühere.</p>
 
-  {#if app.selected}<Properties el={app.selected} />{/if}
+  {#if app.selection.length > 1}<SelectionPanel />{:else if app.selected}<Properties el={app.selected} />{/if}
 {/if}
 
 <style>
@@ -88,11 +106,12 @@
   .dims .span { grid-column: 1 / -1; }
   .toolbar { display: grid; grid-template-columns: 1fr 120px; gap: 8px; }
   .list { border: 1px solid var(--rule); max-height: 42vh; overflow-y: auto; background: var(--field); }
-  .grp + .grp { border-top: 1px solid var(--rule); }
-  .gh { display: flex; align-items: center; gap: 6px; padding: 5px 8px; background: var(--panel); position: sticky; top: 0; z-index: 1; }
-  .gt { border: 0; padding: 3px 2px; flex: 1; text-align: left; font-size: 13px; letter-spacing: .08em; }
+  .gh { display: flex; align-items: center; gap: 5px; padding: 4px 8px 4px calc(6px + var(--d) * 16px); background: var(--panel); border-top: 1px solid var(--rule); }
+  .gh.gsel { background: var(--hi); }
+  .tw { border: 0; padding: 2px 3px; min-width: 18px; font-size: 12px; color: var(--muted); }
+  .gt { border: 0; padding: 3px 2px; flex: 1; text-align: left; font-size: 13px; letter-spacing: .07em; }
   .cnt { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .item { display: flex; align-items: center; gap: 6px; padding: 0 8px 0 24px; }
+  .item { display: flex; align-items: center; gap: 6px; padding: 0 8px 0 calc(30px + var(--d) * 16px); }
   .item.sel { background: var(--hi); }
   .item.off .nm { color: var(--muted); text-decoration: line-through; }
   .it { border: 0; flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 5px 0; text-transform: none; letter-spacing: 0; font: 13.5px/1.3 var(--font-body); text-align: left; }

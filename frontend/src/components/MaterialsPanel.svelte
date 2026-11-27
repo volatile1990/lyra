@@ -14,7 +14,7 @@
 </script>
 
 <section class="intro">
-  <p class="note">Die Bibliothek gilt für alle Projekte. Poröse Stoffe rechnet Lyra mit dem längenbezogenen Strömungswiderstand; die Dicke ergibt sich aus der Abmessung des Elements. Richtwerte: lockere Glaswolle 3–5, Absorberplatten 5–10, dichte Steinwolle 15–30, Polster 10–20 kPa·s/m².</p>
+  <p class="note">Die Bibliothek gilt für alle Projekte. Poröse Stoffe rechnet Lyra mit dem längenbezogenen Strömungswiderstand; die Dicke ergibt sich aus der Abmessung des Elements. Richtwerte: lockere Glaswolle 3–5, Absorberplatten 5–10, dichte Steinwolle 15–30, Polster 10–20 kPa·s/m². Lochplatten wirken über Lochanteil, Lochdurchmesser und Plattenstärke als Masse vor dem Hohlraum.</p>
   <div class="btns">
     <button class="small primary" onclick={add}>Material hinzufügen</button>
     {#if confirmReset}
@@ -35,12 +35,18 @@
       <input type="text" value={m.name} aria-label="Name" onchange={(e) => set(i, { name: (e.target as HTMLInputElement).value })} />
     </div>
     <div class="line">
-      <select aria-label="Art" value={m.kind} onchange={(e) => { const k = (e.target as HTMLSelectElement).value as MaterialKind; set(i, { kind: k, sigma: k === 'porous' ? m.sigma || 5000 : undefined }); }}>
-        <option value="porous">porös</option><option value="rigid">schallhart</option><option value="air">Luft</option>
+      <select aria-label="Art" value={m.kind} onchange={(e) => { const k = (e.target as HTMLSelectElement).value as MaterialKind; set(i, { kind: k, sigma: k === 'porous' ? m.sigma || 5000 : undefined, open: k === 'perforated' ? m.open || 0.2 : undefined, hole: k === 'perforated' ? m.hole || 0.01 : undefined }); }}>
+        <option value="porous">porös</option><option value="perforated">Lochplatte</option><option value="rigid">schallhart</option><option value="air">Luft</option>
       </select>
       {#if m.kind === 'porous'}
         <label class="sig"><input type="number" min="0.1" max="1000" step="0.5" value={(m.sigma || 0) / 1000} aria-label="Strömungswiderstand in kPa·s/m²"
           onchange={(e) => { const v = Number((e.target as HTMLInputElement).value); if (v > 0) set(i, { sigma: Math.round(v * 1000) }); }} /> kPa·s/m²</label>
+      {/if}
+      {#if m.kind === 'perforated'}
+        <label class="sig"><input type="number" min="1" max="100" step="1" value={Math.round((m.open || 0) * 100)} aria-label="Lochanteil in Prozent"
+          onchange={(e) => { const v = Number((e.target as HTMLInputElement).value); if (v > 0 && v <= 100) set(i, { open: v / 100 }); }} /> % offen</label>
+        <label class="sig"><input type="number" min="1" max="200" step="1" value={Math.round((m.hole || 0) * 1000)} aria-label="Lochdurchmesser in mm"
+          onchange={(e) => { const v = Number((e.target as HTMLInputElement).value); if (v > 0) set(i, { hole: v / 1000 }); }} /> mm</label>
       {/if}
     </div>
     <input type="text" class="nt" value={m.note || ''} placeholder="Notiz" aria-label="Notiz" onchange={(e) => set(i, { note: (e.target as HTMLInputElement).value })} />
@@ -55,7 +61,7 @@
   .intro { display: flex; flex-direction: column; gap: 8px; }
   .danger { border-color: var(--danger); color: var(--danger); }
   .mat { border: 1px solid var(--rule); padding: 8px; display: flex; flex-direction: column; gap: 6px; background: var(--field); }
-  .line { display: flex; gap: 6px; align-items: center; }
+  .line { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .line input[type=color] { width: 34px; height: 30px; padding: 1px; border: 1px solid var(--rule); background: none; flex: none; }
   .line select { width: 130px; flex: none; }
   .sig { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }

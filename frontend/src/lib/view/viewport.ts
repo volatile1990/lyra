@@ -12,9 +12,9 @@ export interface ViewState {
   disp: number; thr: number; showH: boolean; showX: boolean; showZ: boolean; showModel: boolean; ghost: boolean;
 }
 export interface PickHandlers {
-  element(id: string | null): void;
+  element(id: string | null, mods: { additive: boolean; group: boolean }): void;
   plane(plane: 'h' | 'x' | 'z', c: number, world: Vec3): void;
-  moved(id: string, at: Vec3): void;
+  moved(ids: string[], delta: Vec3): void;
 }
 export interface Colorbar { lut: 'div' | 'seq'; label: string; ticks: string[] }
 
@@ -32,7 +32,9 @@ export class Viewport {
   private meshes = new Map<string, THREE.Object3D>();
   private elems = new Map<string, RoomElement>();
   private room = { width: 4, length: 5, height: 2.5 };
-  private selected: string | null = null;
+  private selected = new Set<string>();
+  private pivot = new THREE.Object3D();
+  private dragStart: { pivot: THREE.Vector3; pos: Map<string, THREE.Vector3> } | null = null;
   private dirty = true;
   private dark = false;
   private planeObjs = new Map<string, { mesh: THREE.Mesh; tex: THREE.DataTexture; data: Uint8Array; meta: Result['planes'][number] }>();
@@ -59,7 +61,8 @@ export class Viewport {
     this.controls.addEventListener('change', () => { this.dirty = true; });
     this.tc = new TransformControls(this.camera, this.renderer.domElement);
     this.tc.setTranslationSnap(0.01); this.tc.setSize(0.8);
-    this.tc.addEventListener('dragging-changed', (e) => { this.controls.enabled = !e.value; this.dragging = !!e.value; if (!e.value) this.commitDrag(); });
+    this.tc.addEventListener('dragging-changed', (e) => { this.controls.enabled = !e.value; this.dragging = !!e.value; if (e.value) this.beginDrag(); else this.commitDrag(); });
+    this.tc.addEventListener('objectChange', () => this.followDrag());
     this.tc.addEventListener('change', () => { this.dirty = true; });
     const helper = this.tc.getHelper(); helper.traverse((o) => o.layers.enable(LAYER)); this.scene.add(helper);
 
@@ -106,7 +109,7 @@ export class Viewport {
     this.meshes.clear(); this.elems.clear();
     for (const e of p.elements) {
       this.elems.set(e.id, e);
-      const o = this.makeElement(e, mats); o.userData.elementId = e.id; o.visible = e.enabled || e.id === this.selected;
+      const o = this.makeElement(e, mats); o.userData.elementId = e.id; o.visible = e.enabled || this.selected.has(e.id);
       this.meshes.set(e.id, o); this.elemG.add(o);
     }
     this.applySelection();
@@ -137,6 +140,11 @@ export class Viewport {
     const isAir = mat?.kind === 'air';
     const op = isAir ? 0.12 : this.ghost ? 0.14 : mat?.kind === 'porous' ? 0.92 : 1;
     const mm = new THREE.MeshStandardMaterial({ color: col, roughness: mat?.kind === 'rigid' ? 0.6 : 0.95, transparent: op < 1, opacity: op, depthWrite: op >= 0.9 });
+    if (mat?.kind === 'perforated') {   // Lochbild sichtbar machen, Lochabstand aus Lochanteil und -durchmesser
+      const pitch = (mat.hole || 0.01) * Math.sqrt(Math.PI / (4 * Math.max(0.02, mat.open || 0.2)));
+      mm.map = holeTexture(mat.color, mat.open || 0.2); mm.map.repeat.set(Math.max(1, Math.round(Math.max(w, h, d) / pitch)), Math.max(1, Math.round(Math.max(w, h, d) / pitch)));
+      mm.color.set(0xffffff);
+    }
     const box = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 0.005), Math.max(h, 0.005), Math.max(d, 0.005)), mm);
     g.add(box);
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color: isAir ? 0x5d8fc0 : 0x000000, transparent: true, opacity: isAir ? 0.8 : this.ghost ? 0.12 : 0.22 }));
@@ -154,27 +162,45 @@ export class Viewport {
     }
     return g;
   }
-  setSelected(id: string | null) { this.selected = id; this.applySelection(); }
+  setSelected(ids: string[]) { this.selected = new Set(ids); this.applySelection(); }
   private applySelection() {
     this.cutKey = '';
     for (const [id, o] of this.meshes) {
-      const e = this.elems.get(id)!; const sel = id === this.selected;
+      const e = this.elems.get(id)!; const sel = this.selected.has(id);
       o.visible = e.enabled || sel;
       o.traverse((c) => {
         if ((c as THREE.LineSegments).isLineSegments && c.userData.edge) { const m = (c as THREE.LineSegments).material as THREE.LineBasicMaterial; m.color.set(sel ? 0x2a78d6 : 0x000000); m.opacity = sel ? 1 : this.ghost ? 0.12 : 0.22; }
       });
       if (sel && !e.enabled) o.traverse((c) => { const m = (c as THREE.Mesh).material as THREE.Material & { opacity?: number }; if (m && 'opacity' in m && !(c as THREE.LineSegments).isLineSegments) { m.transparent = true; m.opacity = 0.35; } });
     }
-    const o = this.selected ? this.meshes.get(this.selected) : null;
-    if (o) this.tc.attach(o); else this.tc.detach();
+    // Ein Element: Griff am Element. Mehrere: Griff in der Mitte der Auswahl, alle bewegen sich mit.
+    const objs = [...this.selected].map((id) => this.meshes.get(id)).filter(Boolean) as THREE.Object3D[];
+    if (!objs.length) this.tc.detach();
+    else if (objs.length === 1) this.tc.attach(objs[0]);
+    else {
+      const box = new THREE.Box3(); objs.forEach((o) => box.expandByObject(o));
+      box.getCenter(this.pivot.position); if (!this.pivot.parent) this.scene.add(this.pivot);
+      this.tc.attach(this.pivot);
+    }
     this.dirty = true;
   }
+  private beginDrag() {
+    const pos = new Map<string, THREE.Vector3>();
+    for (const id of this.selected) { const o = this.meshes.get(id); if (o) pos.set(id, o.position.clone()); }
+    const target = this.selected.size > 1 ? this.pivot : this.meshes.get([...this.selected][0]);
+    this.dragStart = { pivot: (target || this.pivot).position.clone(), pos };
+  }
+  private followDrag() {
+    if (!this.dragStart || this.selected.size < 2) return;
+    const d = this.pivot.position.clone().sub(this.dragStart.pivot);
+    for (const [id, p] of this.dragStart.pos) { const o = this.meshes.get(id); if (o) o.position.copy(p).add(d); }
+  }
   private commitDrag() {
-    const id = this.selected; if (!id) return;
-    const o = this.meshes.get(id), e = this.elems.get(id); if (!o || !e) return;
-    const p = o.position;
-    const at: Vec3 = e.kind === 'listener' ? [r2(p.x), r2(p.y), r2(p.z)] : [r2(p.x - e.size[0] / 2), r2(p.y - e.size[1] / 2), r2(p.z - e.size[2] / 2)];
-    if (at.some((v, i) => Math.abs(v - e.at[i]) > 0.0005)) this.on.moved(id, at);
+    const st = this.dragStart; this.dragStart = null; if (!st) return;
+    const target = this.selected.size > 1 ? this.pivot : this.meshes.get([...this.selected][0]); if (!target) return;
+    const d = target.position.clone().sub(st.pivot);
+    const delta: Vec3 = [r2(d.x), r2(d.y), r2(d.z)];
+    if (delta.some((v) => Math.abs(v) > 0.0005)) this.on.moved([...this.selected], delta);
   }
   setShowModel(on: boolean) { if (on) this.camera.layers.enable(0); else this.camera.layers.disable(0); this.dirty = true; }
 
@@ -190,7 +216,7 @@ export class Viewport {
       if (e.kind === 'listener') continue;
       const [x, y, z] = e.at, [w, h, d] = e.size;
       const cut = (c.y > H && y >= H - 0.5) || (c.x < 0 && x + w <= 0.5) || (c.x > W && x >= W - 0.5) || (c.z < 0 && z + d <= 0.6) || (c.z > L && z >= L - 0.45);
-      o.visible = (e.enabled || id === this.selected) && (!cut || id === this.selected);
+      o.visible = (e.enabled || this.selected.has(id)) && (!cut || this.selected.has(id));
     }
     this.dirty = true;
   }
@@ -214,9 +240,7 @@ export class Viewport {
     const el = this.renderer.domElement; let down: { x: number; y: number } | null = null;
     const ray = new THREE.Raycaster(); ray.layers.enableAll();
     el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
-    el.addEventListener('pointerup', (e) => {
-      if (!down || this.dragging || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) { down = null; return; }
-      down = null;
+    const pick = (e: MouseEvent, group: boolean) => {
       const r = el.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
       const vis = (o: THREE.Object3D | null) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
@@ -225,16 +249,21 @@ export class Viewport {
       const hits = ray.intersectObjects(targets, true).filter((h) => vis(h.object) && !(h.object as THREE.Sprite).isSprite && !(h.object as THREE.LineSegments).isLineSegments);
       for (const h of hits) {
         const meta = h.object.userData.meta as Result['planes'][number] | undefined;
-        if (meta && h.uv && this.lastMask) {
+        if (meta && h.uv && this.lastMask && !group) {
           const col = Math.min(meta.W - 1, Math.floor(h.uv.x * meta.W)), row = Math.min(meta.H - 1, Math.floor(h.uv.y * meta.H)), c = row * meta.W + col;
           if (this.lastMask[meta.off + c] === 2) continue;
           this.on.plane(meta.key, c, [h.point.x, h.point.y, h.point.z]); return;
         }
         let o: THREE.Object3D | null = h.object; while (o && !o.userData.elementId) o = o.parent;
-        if (o) { this.on.element(o.userData.elementId); return; }
+        if (o) { this.on.element(o.userData.elementId, { additive: e.ctrlKey || e.metaKey || e.shiftKey, group }); return; }
       }
-      this.on.element(null);
+      if (!group) this.on.element(null, { additive: false, group: false });
+    };
+    el.addEventListener('pointerup', (e) => {
+      if (!down || this.dragging || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) { down = null; return; }
+      down = null; pick(e, false);
     });
+    el.addEventListener('dblclick', (e) => { if (!this.dragging) pick(e, true); });
   }
   private lastMask: Int8Array | null = null;
 
@@ -384,6 +413,13 @@ function disposeTree(o: THREE.Object3D) {
     const mat = m.material as THREE.Material | THREE.Material[] | undefined;
     if (Array.isArray(mat)) mat.forEach((x) => x.dispose()); else if (mat) { const sm = mat as THREE.SpriteMaterial; if (sm.map) sm.map.dispose(); mat.dispose(); }
   });
+}
+function holeTexture(color: string, open: number) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d')!; g.fillStyle = color; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = 'rgba(0,0,0,0.75)'; g.beginPath(); g.arc(32, 32, 32 * Math.sqrt(4 * Math.min(0.7, open) / Math.PI), 0, 7); g.fill();
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 4;
+  return tx;
 }
 function textSprite(text: string, x: number, y: number, z: number, color: string, scale: number) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 96;
