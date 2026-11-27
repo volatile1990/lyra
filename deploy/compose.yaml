@@ -1,0 +1,38 @@
+services:
+  lyra:
+    image: ${LYRA_IMAGE:-lyra:local}
+    build:
+      context: ..
+    container_name: lyra
+    restart: unless-stopped
+    init: true
+    read_only: true
+    user: "10001:10001"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      LYRA_DATA_DIR: /data
+    volumes:
+      - /srv/lyra/data:/data
+    tmpfs:
+      - /tmp
+    networks:
+      - nexus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/api/health"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+
+networks:
+  nexus:
+    external: true
+    name: nexus_default

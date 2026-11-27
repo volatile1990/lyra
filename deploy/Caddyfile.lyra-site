@@ -1,0 +1,22 @@
+# Lyra (Raumakustik). Heimnetz und VPN, gleiche lokale CA wie die übrigen Dienste.
+http://lyra.home.arpa {
+    redir https://lyra.home.arpa{uri} 308
+}
+
+https://lyra.home.arpa {
+    tls {
+        issuer internal {
+            ca nexus
+        }
+    }
+    encode zstd gzip
+    route {
+        @lyraOutsideTrusted not remote_ip 192.168.1.0/24 192.168.9.0/24
+        respond @lyraOutsideTrusted "Nur im Heimnetz oder über VPN erreichbar." 403
+        reverse_proxy http://lyra:8000
+        header {
+            Strict-Transport-Security "max-age=31536000"
+            Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        }
+    }
+}

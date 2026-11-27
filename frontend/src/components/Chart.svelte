@@ -1,0 +1,131 @@
+<script lang="ts">
+  import { app } from '../lib/app.svelte';
+  import { curveOf, dipOf, fmtDb, fmtHz, kOf } from '../lib/sim/analysis';
+
+  let { open = $bindable(true) }: { open?: boolean } = $props();
+  let canvas: HTMLCanvasElement | undefined = $state();
+  let hoverX = $state<number | null>(null);
+  let wrapW = $state(0);
+  let measId = $state('auto');
+
+  const r = $derived(app.result);
+  const listeners = $derived(app.project?.elements.filter((e) => e.kind === 'listener' && e.enabled) || []);
+  const cell = $derived.by(() => {
+    if (!r) return null; const s = app.sel;
+    if (s.kind === 'probe') return r.probes.find((x) => x.id === s.id)?.off ?? null;
+    const meta = r.planes.find((m) => m.key === s.plane); return meta ? meta.off + s.c : null;
+  });
+  const title = $derived.by(() => {
+    const s = app.sel;
+    if (s.kind === 'probe') return listeners.find((l) => l.id === s.id)?.name || 'Hörplatz';
+    return 'Punkt ' + s.world.map((v) => v.toFixed(2).replace('.', ',')).join(' · ') + ' m';
+  });
+  const measList = $derived(app.sel.kind === 'probe' && r ? (app.project?.measurements || []).filter((m) => m.listener === (app.sel as { id: string }).id && m.channel === r.channel) : []);
+
+  type Series = { name: string; v: Float32Array; color: string; dash?: number[]; width: number };
+  const data = $derived.by(() => {
+    if (!r || cell == null) return null;
+    const fr = r.freqs, v = app.view, cur = curveOf(r, cell, v.frac);
+    const dark = getComputedStyle(document.documentElement).getPropertyValue('color-scheme').trim() === 'dark';
+    const blue = dark ? '#3987e5' : '#2a78d6', gray = dark ? '#c3c2b7' : '#52514e';
+    const s: Series[] = [{ name: 'Simulation', v: cur, color: blue, width: 2 }];
+    if (app.ref && app.refMatches()) s.push({ name: 'Vergleich', v: curveOf(app.ref, cell, v.frac), color: blue, dash: [6, 4], width: 2 });
+    const m = measId === 'auto' ? measList[0] : measList.find((x) => x.id === measId);
+    if (m) {
+      const mv = new Float32Array(fr.length).fill(NaN);
+      // Messung auf das Rechenraster legen und im Bereich 150–450 Hz auf die Simulation schieben
+      for (let k = 0; k < fr.length; k++) {
+        const f = fr[k]; const pts = m.points; let j = 0; while (j < pts.length - 1 && pts[j + 1][0] < f) j++;
+        if (pts[j][0] > f * 1.03 || f > pts[pts.length - 1][0] * 1.01) continue;
+        const a = pts[j], b = pts[Math.min(pts.length - 1, j + 1)]; const u = b[0] > a[0] ? Math.max(0, Math.min(1, Math.log(f / a[0]) / Math.log(b[0] / a[0]))) : 0;
+        mv[k] = a[1] + (b[1] - a[1]) * u;
+      }
+      let sa = 0, sb = 0, n = 0; for (let k = 0; k < fr.length; k++) if (fr[k] >= 150 && fr[k] <= 450 && isFinite(mv[k])) { sa += cur[k]; sb += mv[k]; n++; }
+      if (n) { for (let k = 0; k < fr.length; k++) mv[k] += (sa - sb) / n; s.push({ name: 'Messung ' + (m.date || ''), v: mv, color: gray, width: 1.5 }); }
+    }
+    const subsOnly = (app.channels.find((c) => c.id === r.channel)?.count || 0) > 2;
+    return { fr, s, f0: subsOnly ? fr[0] : Math.max(40, fr[0]), f1: fr[fr.length - 1], dip: dipOf(cur, fr, v.fa, v.fb) };
+  });
+
+  $effect(() => { void [data, hoverX, wrapW, app.view.fk, app.view.mode, canvas, open]; draw(); });
+
+  function draw() {
+    if (!canvas || !data || !open) return;
+    const dpr = Math.min(2, devicePixelRatio || 1), W = canvas.clientWidth, H = canvas.clientHeight; if (!W || !H) return;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    const g = canvas.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const cs = getComputedStyle(document.documentElement), ink = cs.getPropertyValue('--ink').trim(), muted = cs.getPropertyValue('--muted').trim(), rule = cs.getPropertyValue('--rule').trim(), panel = cs.getPropertyValue('--panel').trim();
+    const { fr, s, f0, f1 } = data, v = app.view;
+    let mn = 1e9, mx = -1e9; s.forEach((x) => { for (let k = 0; k < fr.length; k++) if (fr[k] >= f0 && isFinite(x.v[k])) { mn = Math.min(mn, x.v[k]); mx = Math.max(mx, x.v[k]); } });
+    const hi = Math.ceil((mx + 2) / 5) * 5, lo = Math.max(hi - 50, Math.floor((mn - 2) / 5) * 5);
+    const L = 36, R = 10, T = 8, B = 22, pw = W - L - R, ph = H - T - B;
+    const X = (f: number) => L + Math.log(f / f0) / Math.log(f1 / f0) * pw, Y = (y: number) => T + (hi - y) / (hi - lo) * ph;
+    g.font = '11px "IBM Plex Sans", sans-serif'; g.lineWidth = 1;
+    if (v.mode === 'dip' || v.mode === 'ripple') { g.fillStyle = rule; g.globalAlpha = 0.35; g.fillRect(X(Math.max(f0, v.fa)), T, X(Math.min(f1, v.fb)) - X(Math.max(f0, v.fa)), ph); g.globalAlpha = 1; }
+    g.strokeStyle = rule; g.fillStyle = muted; g.textAlign = 'right'; g.textBaseline = 'middle';
+    const step = hi - lo > 30 ? 10 : 5;
+    for (let y = lo; y <= hi; y += step) { const yy = Math.round(Y(y)) + 0.5; g.beginPath(); g.moveTo(L, yy); g.lineTo(L + pw, yy); g.stroke(); g.fillText(String(y).replace('-', '−'), L - 5, yy); }
+    g.textAlign = 'center'; g.textBaseline = 'top';
+    [20, 30, 40, 50, 60, 80, 100, 150, 200, 300, 400, 500].forEach((f) => { if (f < f0 * 0.999 || f > f1 * 1.001) return; const x = Math.round(X(f)) + 0.5; g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.fillText(String(f), x, T + ph + 5); });
+    g.textAlign = 'left'; g.fillText('Hz', L + pw - 14, T + ph + 5);
+    if (v.mode !== 'dip' && v.mode !== 'ripple' && r) { const x = X(r.freqs[v.fk]); g.strokeStyle = ink; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.setLineDash([]); }
+    [...s].reverse().forEach((x) => {
+      g.strokeStyle = x.color; g.lineWidth = x.width; g.setLineDash(x.dash || []); g.beginPath(); let on = false;
+      for (let k = 0; k < fr.length; k++) { if (fr[k] < f0 || !isFinite(x.v[k])) { on = false; continue; } const px = X(fr[k]), py = Math.max(T, Math.min(T + ph, Y(x.v[k]))); if (on) g.lineTo(px, py); else g.moveTo(px, py); on = true; }
+      g.stroke(); g.setLineDash([]);
+    });
+    if (hoverX != null && hoverX >= L && hoverX <= L + pw) {
+      const f = f0 * Math.pow(f1 / f0, (hoverX - L) / pw), k = kOf(fr, f), x = X(fr[k]);
+      g.strokeStyle = muted; g.lineWidth = 1; g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke();
+      s.forEach((q) => { if (!isFinite(q.v[k])) return; g.fillStyle = q.color; g.beginPath(); g.arc(x, Y(q.v[k]), 3.5, 0, 7); g.fill(); g.strokeStyle = panel; g.lineWidth = 2; g.stroke(); });
+      tip = { x: Math.min(W - 160, x + 10), f: fr[k], rows: s.filter((q) => isFinite(q.v[k])).map((q) => ({ name: q.name, c: q.color, v: q.v[k] })) };
+    } else tip = null;
+    geom = { L, pw, f0, f1 };
+  }
+  let tip = $state<{ x: number; f: number; rows: { name: string; c: string; v: number }[] } | null>(null);
+  let geom: { L: number; pw: number; f0: number; f1: number } | null = null;
+  function click(e: MouseEvent) {
+    if (!geom || !r) return; const rc = canvas!.getBoundingClientRect(), x = e.clientX - rc.left;
+    if (x < geom.L || x > geom.L + geom.pw) return;
+    app.view.fk = kOf(r.freqs, geom.f0 * Math.pow(geom.f1 / geom.f0, (x - geom.L) / geom.pw));
+  }
+</script>
+
+<div class="head">
+  <p class="ttl">{title} · Kanal {r?.channel}</p>
+  <select aria-label="Hörplatz wählen" value={app.sel.kind === 'probe' ? app.sel.id : ''} onchange={(e) => { const id = (e.target as HTMLSelectElement).value; if (id) app.sel = { kind: 'probe', id }; }}>
+    <option value="">Punkt auf einer Ebene</option>
+    {#each listeners as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
+  </select>
+  <button class="small ghost" onclick={() => (open = !open)} aria-expanded={open}>{open ? 'Ausblenden' : 'Frequenzgang'}</button>
+</div>
+{#if open && data}
+  <div class="plot" bind:clientWidth={wrapW}>
+    <canvas bind:this={canvas} aria-label="Frequenzgang am gewählten Punkt. Klick wählt die Frequenz der Karte." onpointermove={(e) => { hoverX = e.clientX - canvas!.getBoundingClientRect().left; }} onpointerleave={() => (hoverX = null)} onclick={click}></canvas>
+    {#if tip}<div class="tip" style:left={tip.x + 'px'}><b>{fmtHz(tip.f)}</b>{#each tip.rows as row (row.name)}<span style:--c={row.c}>{row.name}: {fmtDb(row.v)} dB</span>{/each}</div>{/if}
+  </div>
+  <div class="legend">
+    {#each data.s as q (q.name)}<span class="lg" class:dash={!!q.dash} style:color={q.color}><em>{q.name}</em></span>{/each}
+    {#if measList.length > 1}
+      <select aria-label="Messung wählen" bind:value={measId}><option value="auto">erste Messung</option>{#each measList as m (m.id)}<option value={m.id}>{m.name}</option>{/each}</select>
+    {/if}
+  </div>
+  <p class="foot">Tiefster Einbruch {app.view.fa}–{app.view.fb} Hz: {fmtDb(data.dip.depth)} dB bei {fmtHz(data.dip.f)} · Glättung 1/{app.view.frac} Oktave · dB bezogen auf dieselbe Quelle im Freifeld in 1 m{measList.length ? ' · Messung auf 150–450 Hz angelegt' : ''}</p>
+{/if}
+
+<style>
+  .head { display: flex; gap: 8px; align-items: center; padding: 8px 10px; }
+  .ttl { margin: 0; flex: 1; min-width: 0; font: 600 15px/1.15 var(--font-display); letter-spacing: .03em; }
+  .head select { width: auto; max-width: 40%; padding: 4px 5px; font-size: 12.5px; }
+  .plot { position: relative; height: 210px; margin: 0 10px; }
+  .plot canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  .tip { position: absolute; top: 10px; pointer-events: none; background: var(--panel); border: 1px solid var(--rule); padding: 5px 8px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .tip span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-right: 6px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 3px 14px; font-size: 12px; padding: 4px 10px 0; align-items: center; }
+  .legend select { width: auto; padding: 2px 4px; font-size: 12px; }
+  .lg::before { content: ""; display: inline-block; width: 18px; border-top: 2px solid currentColor; vertical-align: middle; margin-right: 6px; }
+  .lg.dash::before { border-top-style: dashed; }
+  .lg em { font-style: normal; color: var(--muted); }
+  .foot { margin: 0; padding: 4px 10px 9px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  @media (max-width: 760px) { .plot { height: 140px; } }
+</style>

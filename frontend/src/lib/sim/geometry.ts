@@ -1,0 +1,55 @@
+import { FACE_DIR, type Material, type Project, type SourceElement, type Vec3 } from '../types';
+import type { SimInput, SimBox } from './core';
+
+export const fMaxOf = (dx: number) => (dx <= 0.05 ? 500 : dx <= 0.075 ? 330 : 250);
+
+export function sigmaOf(mat: Material | undefined): number {
+  if (!mat) return -1;
+  if (mat.kind === 'air') return 0;
+  if (mat.kind === 'porous') return Math.max(1, mat.sigma || 5000);
+  return -1;
+}
+
+export function channelsOf(p: Project): { id: string; count: number; names: string[] }[] {
+  const map = new Map<string, string[]>();
+  for (const e of p.elements) if (e.kind === 'source' && e.enabled) for (const c of e.channels) { if (!map.has(c)) map.set(c, []); map.get(c)!.push(e.name); }
+  return [...map.entries()].map(([id, names]) => ({ id, count: names.length, names }));
+}
+
+/** Punkte vor der Schallwand, an denen die Quelle eingespeist wird (einen halben Zellabstand vor dem Gehäuse). */
+export function driverPoints(e: SourceElement, dx: number): Vec3[] {
+  const [x, y, z] = e.at, [w, h, d] = e.size, off = 0.6 * dx;
+  const cx = x + w / 2, cy = y + h / 2, cz = z + d / 2;
+  const ys = e.drivers.length ? e.drivers : [cy];
+  switch (e.face) {
+    case 'front': return ys.map((v) => [cx, v, z + d + off]);
+    case 'back': return ys.map((v) => [cx, v, z - off]);
+    case 'left': return ys.map((v) => [x - off, v, cz]);
+    case 'right': return ys.map((v) => [x + w + off, v, cz]);
+    case 'down': return [[cx, y - off, cz]];
+    case 'up': return [[cx, y + h + off, cz]];
+  }
+}
+
+export function buildSimInput(p: Project, materials: Material[], o: { channel: string; dx: number; duration: number }): SimInput {
+  const mats = new Map(materials.map((m) => [m.id, m]));
+  const boxes: SimBox[] = [];
+  for (const e of p.elements) {
+    if (!e.enabled || e.kind === 'listener') continue;
+    const [x, y, z] = e.at, [w, h, d] = e.size;
+    boxes.push({ b: [x, x + w, y, y + h, z, z + d], s: sigmaOf(mats.get(e.material)) });
+  }
+  const srcEls = p.elements.filter((e): e is SourceElement => e.kind === 'source' && e.enabled && e.channels.includes(o.channel));
+  const P = Math.max(1, srcEls.filter((e) => e.polarity > 0).length);
+  const sources = srcEls.flatMap((e) => {
+    const pts = driverPoints(e, o.dx), dir = FACE_DIR[e.face];
+    return pts.map((q) => ({ x: q[0], y: q[1], z: q[2], dir: [dir[0], dir[1], dir[2]] as [number, number, number], w: e.polarity * e.gain / (pts.length * P), delay: (e.delay || 0) / 1000 }));
+  });
+  const probes = p.elements.filter((e) => e.kind === 'listener' && e.enabled).map((e) => ({ id: e.id, x: e.at[0], y: e.at[1], z: e.at[2] }));
+  const pl = p.sim.planes;
+  return {
+    W: p.room.width, H: p.room.height, L: p.room.length, dx: o.dx, T: o.duration, boxes, sources,
+    sT: 0.0008 * o.dx / 0.05, f0: 20, f1: fMaxOf(o.dx), animMs: 60,
+    planes: [{ key: 'h', y: pl.y }, { key: 'x', x: pl.x }, { key: 'z', z: pl.z }], probes
+  };
+}
