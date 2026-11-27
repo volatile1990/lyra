@@ -9,6 +9,8 @@ export interface Material {
   name: string;
   kind: MaterialKind;
   sigma?: number;          // Strömungswiderstand in Pa·s/m² (nur porös)
+  porosity?: number;       // Porosität 0…1 (nur porös, Standard 0,98)
+  tortuosity?: number;     // Tortuosität ≥ 1 (nur porös, Standard 1,05)
   open?: number;           // Lochanteil 0…1 (nur Lochplatte)
   hole?: number;           // Lochdurchmesser in m (nur Lochplatte)
   color: string;

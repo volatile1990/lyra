@@ -43,7 +43,7 @@ test('REW-Textexport wird auf 1/48 Oktave gelesen', () => {
 });
 
 test('Lochplatte als Masse dämpft vor allem hohe Frequenzen', () => {
-  const wall = (m) => [{ b: [0, 3, 0, 2.5, 2.0, 2.1], s: 0, m }];
+  const wall = (m) => [{ b: [0, 3, 0, 2.5, 2.0, 2.1], s: 0, m, plate: true }];
   const offen = run(DAMP, [{ id: 'p', x: 1.5, y: 1.0, z: 3.2 }]);
   const platte = run([...DAMP, ...wall(25)], [{ id: 'p', x: 1.5, y: 1.0, z: 3.2 }]);
   const o = offen.probes[0].off, q = platte.probes[0].off;

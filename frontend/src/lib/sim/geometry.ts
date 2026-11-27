@@ -21,6 +21,21 @@ export function massFactor(mat: Material, thickness: number, dx: number): number
   return Math.max(1, (thickness + 0.85 * d) / eps / (cells * dx));
 }
 
+/**
+ * Poröse Stoffe als äquivalentes Fluid (Zwikker–Kosten, starres Skelett, tiefe Frequenzen):
+ * Dichte ρ·α∞/φ, Steifigkeit K/φ mit isothermem K = ρc²/γ. In Faserdämmung gleicht das Skelett die Temperatur
+ * bis in den Bereich einiger 100 Hz aus; der Schall läuft darin langsamer als in Luft.
+ */
+export const GAMMA = 1.4;
+export const POROUS_DEFAULTS = { porosity: 0.98, tortuosity: 1.05 };
+export function porousFactors(mat: Material): { m: number; k: number } {
+  const phi = Math.min(1, Math.max(0.3, mat.porosity ?? POROUS_DEFAULTS.porosity));
+  const tor = Math.min(4, Math.max(1, mat.tortuosity ?? POROUS_DEFAULTS.tortuosity));
+  return { m: tor / phi, k: 1 / (GAMMA * phi) };
+}
+/** Schallgeschwindigkeit im Material bei tiefen Frequenzen, ohne Reibung (Anzeige) */
+export const porousSpeed = (mat: Material) => { const f = porousFactors(mat); return 343 * Math.sqrt(f.k / f.m); };
+
 export function channelsOf(p: Project): { id: string; count: number; names: string[] }[] {
   const map = new Map<string, string[]>();
   for (const e of p.elements) if (e.kind === 'source' && e.enabled) for (const c of e.channels) { if (!map.has(c)) map.set(c, []); map.get(c)!.push(e.name); }
@@ -49,7 +64,10 @@ export function buildSimInput(p: Project, materials: Material[], o: { channel: s
     if (!e.enabled || e.kind === 'listener') continue;
     const [x, y, z] = e.at, [w, h, d] = e.size;
     const mat = mats.get(e.material);
-    boxes.push({ b: [x, x + w, y, y + h, z, z + d], s: sigmaOf(mat), m: mat?.kind === 'perforated' ? massFactor(mat, Math.min(w, h, d), o.dx) : undefined });
+    const b: [number, number, number, number, number, number] = [x, x + w, y, y + h, z, z + d];
+    if (mat?.kind === 'perforated') boxes.push({ b, s: 0, m: massFactor(mat, Math.min(w, h, d), o.dx), plate: true });
+    else if (mat?.kind === 'porous') boxes.push({ b, s: sigmaOf(mat), ...porousFactors(mat) });
+    else boxes.push({ b, s: sigmaOf(mat) });
   }
   const srcEls = p.elements.filter((e): e is SourceElement => e.kind === 'source' && e.enabled && e.channels.includes(o.channel));
   const P = Math.max(1, srcEls.filter((e) => e.polarity > 0).length);

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
   import type { MaterialKind } from '../lib/types';
+  import { POROUS_DEFAULTS, porousSpeed } from '../lib/sim/geometry';
 
   let confirmReset = $state(false);
   const stateText = $derived({ saved: 'Bibliothek gespeichert', saving: 'Speichert …', dirty: 'Ungespeichert', error: 'Nicht gespeichert' }[app.matState]);
@@ -14,7 +15,7 @@
 </script>
 
 <section class="intro">
-  <p class="note">Die Bibliothek gilt für alle Projekte. Poröse Stoffe rechnet Lyra mit dem längenbezogenen Strömungswiderstand; die Dicke ergibt sich aus der Abmessung des Elements. Richtwerte: lockere Glaswolle 3–5, Absorberplatten 5–10, dichte Steinwolle 15–30, Polster 10–20 kPa·s/m². Lochplatten wirken über Lochanteil, Lochdurchmesser und Plattenstärke als Masse vor dem Hohlraum.</p>
+  <p class="note">Die Bibliothek gilt für alle Projekte. Poröse Stoffe rechnet Lyra mit dem längenbezogenen Strömungswiderstand; die Dicke ergibt sich aus der Abmessung des Elements. Richtwerte: lockere Glaswolle 3–5, Absorberplatten 5–10, dichte Steinwolle 15–30, Polster 10–20 kPa·s/m². Porosität und Tortuosität bestimmen, wie langsam der Schall in der Dämmung läuft; für Faserdämmung passen 95–99 % und 1,0–1,1. Lochplatten wirken über Lochanteil, Lochdurchmesser und Plattenstärke als Masse vor dem Hohlraum.</p>
   <div class="btns">
     <button class="small primary" onclick={add}>Material hinzufügen</button>
     {#if confirmReset}
@@ -35,12 +36,17 @@
       <input type="text" value={m.name} aria-label="Name" onchange={(e) => set(i, { name: (e.target as HTMLInputElement).value })} />
     </div>
     <div class="line">
-      <select aria-label="Art" value={m.kind} onchange={(e) => { const k = (e.target as HTMLSelectElement).value as MaterialKind; set(i, { kind: k, sigma: k === 'porous' ? m.sigma || 5000 : undefined, open: k === 'perforated' ? m.open || 0.2 : undefined, hole: k === 'perforated' ? m.hole || 0.01 : undefined }); }}>
+      <select aria-label="Art" value={m.kind} onchange={(e) => { const k = (e.target as HTMLSelectElement).value as MaterialKind; set(i, { kind: k, sigma: k === 'porous' ? m.sigma || 5000 : undefined, porosity: k === 'porous' ? m.porosity : undefined, tortuosity: k === 'porous' ? m.tortuosity : undefined, open: k === 'perforated' ? m.open || 0.2 : undefined, hole: k === 'perforated' ? m.hole || 0.01 : undefined }); }}>
         <option value="porous">porös</option><option value="perforated">Lochplatte</option><option value="rigid">schallhart</option><option value="air">Luft</option>
       </select>
       {#if m.kind === 'porous'}
         <label class="sig"><input type="number" min="0.1" max="1000" step="0.5" value={(m.sigma || 0) / 1000} aria-label="Strömungswiderstand in kPa·s/m²"
           onchange={(e) => { const v = Number((e.target as HTMLInputElement).value); if (v > 0) set(i, { sigma: Math.round(v * 1000) }); }} /> kPa·s/m²</label>
+        <label class="sig"><input type="number" min="30" max="100" step="1" value={Math.round((m.porosity ?? POROUS_DEFAULTS.porosity) * 100)} aria-label="Porosität in Prozent"
+          onchange={(e) => { const v = Number((e.target as HTMLInputElement).value); if (v >= 30 && v <= 100) set(i, { porosity: v / 100 }); }} /> % Poren</label>
+        <label class="sig"><input type="number" min="1" max="4" step="0.01" value={m.tortuosity ?? POROUS_DEFAULTS.tortuosity} aria-label="Tortuosität"
+          onchange={(e) => { const v = Number((e.target as HTMLInputElement).value); if (v >= 1 && v <= 4) set(i, { tortuosity: v }); }} /> Tortuosität</label>
+        <span class="note">Schall im Material bei tiefen Frequenzen etwa {Math.round(porousSpeed(m))} m/s</span>
       {/if}
       {#if m.kind === 'perforated'}
         <label class="sig"><input type="number" min="1" max="100" step="1" value={Math.round((m.open || 0) * 100)} aria-label="Lochanteil in Prozent"

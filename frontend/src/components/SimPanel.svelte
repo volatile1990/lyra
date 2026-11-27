@@ -33,6 +33,7 @@
   <div class="row"><span class="lbl">Raster</span>
     <div class="seg">{#each [[0.1, '10 cm'], [0.075, '7,5 cm'], [0.05, '5 cm']] as [d, t] (d)}<button aria-pressed={p.sim.dx === d} onclick={() => setSim(() => (p.sim.dx = d as number))}>{t}</button>{/each}</div>
     <span class="note">Gültig bis {fMaxOf(p.sim.dx)} Hz. 10 cm rechnet in wenigen Sekunden, 5 cm in rund 20 Sekunden.</span>
+    {#if p.sim.dx > 0.05 && p.measurements.length}<span class="note warn">Für den Vergleich mit Messungen 5 cm wählen: Im groben Raster werden dünne Teile aufgedickt und Positionen gerundet.</span>{/if}
   </div>
   <div class="row"><span class="lbl">Schalldauer</span>
     <div class="seg">{#each [0.2, 0.3, 0.6, 1] as d (d)}<button aria-pressed={p.sim.duration === d} onclick={() => setSim(() => (p.sim.duration = d))}>{String(d).replace('.', ',')} s</button>{/each}</div>
@@ -104,6 +105,7 @@
 <style>
   .blk { display: flex; flex-direction: column; gap: 8px; }
   .blk + .blk { border-top: 1px solid var(--rule); padding-top: 14px; }
+  .warn { color: var(--warn); }
   .chk { display: flex; gap: 8px; align-items: center; font-size: 13.5px; }
   .tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
   .tbl td { padding: 4px 0; border-bottom: 1px solid var(--rule); }

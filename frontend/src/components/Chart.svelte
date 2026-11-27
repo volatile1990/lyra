@@ -40,6 +40,9 @@
         const a = pts[j], b = pts[Math.min(pts.length - 1, j + 1)]; const u = b[0] > a[0] ? Math.max(0, Math.min(1, Math.log(f / a[0]) / Math.log(b[0] / a[0]))) : 0;
         mv[k] = a[1] + (b[1] - a[1]) * u;
       }
+      // gleiche Glättung wie die Simulation (Leistungsmittel über ±1/(2·frac) Oktave)
+      { const h = Math.round(24 / v.frac), raw = Float32Array.from(mv);
+        for (let k = 0; k < fr.length; k++) { if (!isFinite(raw[k])) continue; let s = 0, n = 0; for (let j = Math.max(0, k - h); j <= Math.min(fr.length - 1, k + h); j++) if (isFinite(raw[j])) { s += Math.pow(10, raw[j] / 10); n++; } mv[k] = 10 * Math.log10(s / n); } }
       let sa = 0, sb = 0, n = 0; for (let k = 0; k < fr.length; k++) if (fr[k] >= 150 && fr[k] <= 450 && isFinite(mv[k])) { sa += cur[k]; sb += mv[k]; n++; }
       if (n) { for (let k = 0; k < fr.length; k++) mv[k] += (sa - sb) / n; s.push({ name: 'Messung ' + (m.date || ''), v: mv, color: gray, width: 1.5 }); }
     }
@@ -110,7 +113,7 @@
       <select aria-label="Messung wählen" bind:value={measId}><option value="auto">erste Messung</option>{#each measList as m (m.id)}<option value={m.id}>{m.name}</option>{/each}</select>
     {/if}
   </div>
-  <p class="foot">Tiefster Einbruch {app.view.fa}–{app.view.fb} Hz: {fmtDb(data.dip.depth)} dB bei {fmtHz(data.dip.f)} · Glättung 1/{app.view.frac} Oktave · dB bezogen auf dieselbe Quelle im Freifeld in 1 m{measList.length ? ' · Messung auf 150–450 Hz angelegt' : ''}</p>
+  <p class="foot">Tiefster Einbruch {app.view.fa}–{app.view.fb} Hz: {fmtDb(data.dip.depth)} dB bei {fmtHz(data.dip.f)} · Glättung 1/{app.view.frac} Oktave · dB bezogen auf dieselbe Quelle im Freifeld in 1 m{measList.length ? ' · Messung gleich geglättet und auf 150–450 Hz angelegt' : ''}</p>
 {/if}
 
 <style>

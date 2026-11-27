@@ -47,6 +47,8 @@ export function validateMaterials(list) {
     if (ids.has(m.id)) throw new StoreError(400, 'Die Material-ID ' + m.id + ' ist doppelt.');
     ids.add(m.id);
     if (!['rigid', 'porous', 'air', 'perforated'].includes(m.kind)) throw new StoreError(400, 'Material ' + m.id + ': unbekannte Art.');
+    if (m.porosity !== undefined && !(m.porosity >= 0.3 && m.porosity <= 1)) throw new StoreError(400, 'Material ' + m.id + ': Porosität muss zwischen 30 und 100 % liegen.');
+    if (m.tortuosity !== undefined && !(m.tortuosity >= 1 && m.tortuosity <= 4)) throw new StoreError(400, 'Material ' + m.id + ': Tortuosität muss zwischen 1 und 4 liegen.');
     if (m.kind === 'perforated' && !(m.open > 0 && m.open <= 1 && m.hole > 0 && m.hole < 1)) throw new StoreError(400, 'Material ' + m.id + ': Lochanteil oder Lochdurchmesser fehlt.');
     if (m.kind === 'porous' && !(m.sigma > 0 && m.sigma <= 1e6)) throw new StoreError(400, 'Material ' + m.id + ': Strömungswiderstand fehlt.');
   }
